@@ -139,9 +139,65 @@ impl Layout {
     }
 }
 
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Window {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+}
+
+impl Window {
+    pub fn area(&self) -> u64 {
+        u64::from(self.width) * u64::from(self.height)
+    }
+
+    // Measure against the union of display rectangles, not their bounding
+    // box. A window in the gap above a shorter screen can be 100% invisible.
+    pub fn visible_percent(&self, layout: &Layout, unplug: Option<&str>) -> Result<f64> {
+        ensure!(self.area() > 0, "window has no area");
+        let (x, y) = (i64::from(self.x), i64::from(self.y));
+        let right = x + i64::from(self.width);
+        let bottom = y + i64::from(self.height);
+        let mut visible = 0;
+        for m in &layout.monitors {
+            if Some(m.id.as_str()) == unplug {
+                continue;
+            }
+            let w = right.min(m.right() as i64) - x.max(i64::from(m.x));
+            let h = bottom.min(m.bottom() as i64) - y.max(i64::from(m.y));
+            visible += w.max(0) * h.max(0);
+        }
+        Ok((10000.0 * visible as f64 / self.area() as f64)
+            .round()
+            .min(10000.0)
+            / 100.0)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unplug_loses_only_the_pixels_on_that_screen() {
+        let desktop = Layout::preset("studio").unwrap();
+        let w = Window {
+            x: -200,
+            y: 500,
+            width: 800,
+            height: 600,
+        };
+        assert_eq!(w.visible_percent(&desktop, None).unwrap(), 100.0);
+        assert_eq!(w.visible_percent(&desktop, Some("left")).unwrap(), 75.0);
+        let gap = Window {
+            x: -900,
+            y: -500,
+            ..w
+        };
+        assert_eq!(gap.visible_percent(&desktop, None).unwrap(), 0.0);
+    }
 
     #[test]
     fn all_examples_make_connected_desktops() {

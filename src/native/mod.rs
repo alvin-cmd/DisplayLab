@@ -1,5 +1,6 @@
 mod adapter;
 mod display;
+pub mod window;
 
 use anyhow::{Context, Result, bail, ensure};
 use std::collections::BTreeMap;

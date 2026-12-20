@@ -19,6 +19,14 @@ enum Command {
     /// Check Windows display access and the optional virtual adapter.
     #[cfg(windows)]
     Doctor,
+    /// Measure the largest visible window for one process.
+    #[cfg(windows)]
+    Probe {
+        pid: u32,
+        /// Save only that window as a PNG.
+        #[arg(long)]
+        png: Option<std::path::PathBuf>,
+    },
     /// Create a temporary group of virtual displays. Requires Parsec VDD.
     #[cfg(windows)]
     Run {
@@ -33,6 +41,9 @@ enum Command {
         /// Disconnect this virtual monitor halfway through.
         #[arg(long)]
         unplug: Option<String>,
+        /// Move this process's largest window to the disconnect target.
+        #[arg(long, requires = "unplug")]
+        pid: Option<u32>,
         /// Session length after the monitors have appeared.
         #[arg(long,default_value_t = 30, value_parser = clap::value_parser!(u64).range(2..=300))]
         seconds: u64,
@@ -70,6 +81,17 @@ fn main() -> Result<()> {
     native::init();
     match Cli::parse().command {
         #[cfg(windows)]
+        Command::Probe { pid, png } => {
+            let target = native::window::Target::open(pid)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&target.observe(&native::inspect()?)?)?
+            );
+            if let Some(path) = png {
+                std::fs::write(path, target.capture()?)?;
+            }
+        }
+        #[cfg(windows)]
         Command::Doctor => {
             let desktop = native::inspect()?;
             println!(
@@ -90,6 +112,7 @@ fn main() -> Result<()> {
             layout,
             primary,
             unplug,
+            pid,
             seconds,
             live: _,
         } => {
@@ -99,10 +122,14 @@ fn main() -> Result<()> {
                 layout.monitor(id)?;
             }
             let (stop, rx) = mpsc::channel();
+            let target = pid.map(native::window::Target::open).transpose()?;
             ctrlc::set_handler(move || {
                 let _ = stop.send(());
             })?;
             let mut session = native::Session::start(&layout, primary)?;
+            if let (Some(target), Some(id)) = (&target, &unplug) {
+                target.center_on(session.desktop()?.monitor(id)?)?;
+            }
             eprintln!("Live session. Press Ctrl+C to restore the desktop early.");
             println!("{}", serde_json::to_string(&session.desktop()?)?);
             let first = if unplug.is_some() {
@@ -113,8 +140,21 @@ fn main() -> Result<()> {
             if rx.recv_timeout(Duration::from_secs(first)).is_err()
                 && let Some(id) = unplug
             {
+                if let Some(target) = &target {
+                    println!(
+                        "{}",
+                        serde_json::to_string(&target.observe(&session.desktop()?)?)?
+                    );
+                }
                 session.unplug(&id)?;
                 println!("{}", serde_json::to_string(&session.desktop()?)?);
+                if let Some(target) = &target {
+                    std::thread::sleep(Duration::from_millis(400));
+                    println!(
+                        "{}",
+                        serde_json::to_string(&target.observe(&session.desktop()?)?)?
+                    );
+                }
                 let _ = rx.recv_timeout(Duration::from_secs(seconds - first));
             }
             session.close()?;
