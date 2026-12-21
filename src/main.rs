@@ -1,6 +1,8 @@
 mod layout;
 #[cfg(windows)]
 mod native;
+#[cfg(windows)]
+mod server;
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
@@ -16,6 +18,22 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Serve MCP over stdio. Read-only unless --live is set.
+    #[cfg(windows)]
+    Mcp {
+        /// Allow bounded virtual display sessions.
+        #[arg(long)]
+        live: bool,
+        /// Let the virtual desktop take primary during each session.
+        #[arg(long, requires = "live")]
+        primary: bool,
+        /// Allow window measurement and capture for just this PID.
+        #[arg(long)]
+        pid: Option<u32>,
+        /// Hard limit for each live session.
+        #[arg(long,default_value_t=90,value_parser=clap::value_parser!(u64).range(2..=300))]
+        seconds: u64,
+    },
     /// Check Windows display access and the optional virtual adapter.
     #[cfg(windows)]
     Doctor,
@@ -80,6 +98,13 @@ fn main() -> Result<()> {
     #[cfg(windows)]
     native::init();
     match Cli::parse().command {
+        #[cfg(windows)]
+        Command::Mcp {
+            live,
+            primary,
+            seconds,
+            pid,
+        } => server::serve(live, primary, seconds, pid)?,
         #[cfg(windows)]
         Command::Probe { pid, png } => {
             let target = native::window::Target::open(pid)?;

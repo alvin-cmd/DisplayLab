@@ -1,0 +1,119 @@
+#![cfg(windows)]
+
+use serde_json::{Value, json};
+use std::io::{BufRead, BufReader, Write};
+use std::process::{Child, ChildStdout, Command, Stdio};
+
+struct Client {
+    child: Child,
+    reader: BufReader<ChildStdout>,
+    n: u64,
+}
+
+impl Client {
+    fn new(args: &[&str]) -> Self {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_displaylab"))
+            .arg("mcp")
+            .args(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let reader = BufReader::new(child.stdout.take().unwrap());
+        let mut client = Self {
+            child,
+            reader,
+            n: 0,
+        };
+        let hello = client.request(
+            "initialize",
+            json!({
+                "protocolVersion":"2025-11-25","capabilities":{},
+                "clientInfo":{"name":"displaylab-tests","version":"1"}
+            }),
+        );
+        assert_eq!(hello["result"]["serverInfo"]["name"], "displaylab");
+        client.send(json!({"jsonrpc":"2.0","method":"notifications/initialized"}));
+        client
+    }
+
+    fn send(&mut self, message: Value) {
+        writeln!(self.child.stdin.as_mut().unwrap(), "{message}").unwrap();
+    }
+
+    fn request(&mut self, method: &str, params: Value) -> Value {
+        self.n += 1;
+        self.send(json!({"jsonrpc":"2.0","id":self.n,"method":method,"params":params}));
+        loop {
+            let mut line = String::new();
+            assert!(
+                self.reader.read_line(&mut line).unwrap() > 0,
+                "server closed stdout"
+            );
+            let reply: Value = serde_json::from_str(&line).unwrap();
+            if reply["id"] == self.n {
+                return reply;
+            }
+        }
+    }
+
+    fn call(&mut self, name: &str, args: Value) -> Value {
+        self.request("tools/call", json!({"name":name,"arguments":args}))
+    }
+
+    fn names(&mut self) -> Vec<String> {
+        let reply = self.request("tools/list", json!({}));
+        reply["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["name"].as_str().unwrap().to_owned())
+            .collect()
+    }
+}
+
+impl Drop for Client {
+    fn drop(&mut self) {
+        drop(self.child.stdin.take());
+        let _ = self.child.wait();
+    }
+}
+
+#[test]
+fn preview_has_no_mutating_routes() {
+    let mut client = Client::new(&[]);
+    let mut names = client.names();
+    names.sort();
+    assert_eq!(names, ["desktop_status", "list_layouts", "preview_layout"]);
+    let denied = client.call("start_session", json!({"preset":"dock"}));
+    assert!(
+        denied.get("error").is_some() || denied["result"]["isError"] == true,
+        "{denied}"
+    );
+    let out=client.call("preview_layout",json!({"preset":"studio","unplug":"left","window":{"x":-200,"y":500,"width":800,"height":600}}));
+    assert_eq!(
+        out["result"]["structuredContent"]["visible_percent"]["after"], 75.0,
+        "{out}"
+    );
+    let invalid = client.call(
+        "preview_layout",
+        json!({"preset":"stack","unplug":"missing"}),
+    );
+    assert_eq!(invalid["result"]["isError"], true, "{invalid}");
+}
+
+#[test]
+fn live_mode_still_requires_a_target_for_screenshots() {
+    let mut client = Client::new(&["--live"]);
+    let names = client.names();
+    assert!(names.iter().any(|name| name == "unplug_monitor"));
+    assert!(
+        !names
+            .iter()
+            .any(|name| name == "capture_window" || name == "move_window")
+    );
+    let unplug = client.call("unplug_monitor", json!({"id":"host"}));
+    assert_eq!(unplug["result"]["isError"], true);
+    let close = client.call("end_session", json!({}));
+    assert_eq!(close["result"]["structuredContent"]["active"], false);
+}

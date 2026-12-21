@@ -184,7 +184,9 @@ fn capture(hwnd: HWND, width: u32, height: u32) -> Result<Vec<u8>> {
         let data = if printed {
             let rgba =
                 std::slice::from_raw_parts(pixels.cast::<u8>(), (width * height * 4) as usize);
-            rgba.chunks_exact(4)
+            rgba.as_chunks::<4>()
+                .0
+                .iter()
                 .flat_map(|p| [p[2], p[1], p[0]])
                 .collect::<Vec<_>>()
         } else {
