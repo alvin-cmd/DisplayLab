@@ -1,6 +1,7 @@
 mod layout;
 #[cfg(windows)]
 mod native;
+mod preview;
 #[cfg(windows)]
 mod server;
 
@@ -77,9 +78,12 @@ enum Command {
         /// Built-in studio, dock or stack, or a JSON file.
         #[arg(default_value = "studio")]
         layout: String,
-        /// Check a disconnect target by monitor ID.
+        /// Select a display to disconnect in the preview.
         #[arg(long)]
         unplug: Option<String>,
+        /// Write a self-contained, interactive HTML preview.
+        #[arg(long)]
+        html: Option<std::path::PathBuf>,
     },
 }
 
@@ -97,6 +101,10 @@ fn load(name: &str) -> Result<Layout> {
 fn main() -> Result<()> {
     #[cfg(windows)]
     native::init();
+    #[cfg(windows)]
+    if std::env::args_os().len() == 1 {
+        return preview::open();
+    }
     match Cli::parse().command {
         #[cfg(windows)]
         Command::Mcp {
@@ -198,12 +206,28 @@ fn main() -> Result<()> {
                 println!("{json}");
             }
         }
-        Command::Preview { layout, unplug } => {
+        Command::Preview {
+            layout,
+            unplug,
+            html,
+        } => {
             let layout = load(&layout)?;
             if let Some(id) = &unplug {
                 layout.monitor(id)?;
             }
-            println!("{}", serde_json::to_string_pretty(&layout)?);
+            if let Some(path) = html {
+                std::fs::write(&path, preview::page(&layout, unplug.as_deref())?)?;
+                eprintln!("Wrote {}", path.display());
+            } else if let Some(id) = unplug {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(
+                        &serde_json::json!({"layout":layout,"unplug":id})
+                    )?
+                );
+            } else {
+                println!("{}", serde_json::to_string_pretty(&layout)?);
+            }
         }
     }
     Ok(())

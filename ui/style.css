@@ -1,0 +1,111 @@
+* { box-sizing: border-box }
+:root {
+  color-scheme: dark;
+  --bg: #0e1117;
+  --surface: #161a22;
+  --muted: #a0a9ba;
+  --line: #2a303b;
+  --primary: #83baff;
+  --orange: #ffba82;
+}
+body { margin: 0; background: var(--bg); color: #f2f5fb; font: 15px/1.45 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif }
+.container { width: min(1120px, 92%); margin: 0 auto }
+header { background: #11151c; border-bottom: 1px solid #252b35 }
+.bar, .brand, .actions, button, .picker, .controls, .toggle, .hud, .hud span, .footer, #notice, i, .titlebar { display: flex; align-items: center }
+.bar { min-height: 78px; gap: 20px }
+.brand { font-size: 23px; letter-spacing: -.9px; font-weight: 650; gap: 11px }
+.brand svg { width: 35px; height: 35px }
+.section { border-left: 1px solid #353d49; padding-left: 19px; color: var(--muted); font-size: 15px }
+.actions { margin-left: auto; gap: 12px }
+button { cursor: pointer; gap: 9px; justify-content: center; padding: 0 15px; min-height: 38px; border: 1px solid #353c48; border-radius: 9px; background: #1b2029; color: #e4e9f2; font: inherit; font-size: 14px; font-weight: 550; white-space: nowrap; transition: background .12s, border-color .12s }
+button:hover { background: #252c39; border-color: #4b5364 }
+button:focus-visible, .picker:focus-within, #probe:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px }
+button:active { background: #303948 }
+i { font-style: normal; flex-shrink: 0; pointer-events: none }
+i svg { width: 17px; height: 17px }
+.quiet { color: #bac4d3; border-color: transparent; background: none; padding: 0 8px }
+.controls { margin: 30px 0 21px; gap: 14px; flex-wrap: wrap }
+.picker { position: relative; font-size: 27px; font-weight: 620; gap: 13px; letter-spacing: -.9px; max-width: 100%; min-width: 0 }
+#title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.picker i { color: var(--muted) }
+.picker i svg { width: 21px; height: 21px }
+.picker select { cursor: pointer; position: absolute; inset: 0; width: 100%; opacity: 0; font: 16px "Segoe UI",sans-serif }
+.toggle { padding: 3px; border-radius: 11px; background: #0a0d12; border: 1px solid var(--line); gap: 2px }
+.toggle button { color: var(--muted); border-color: transparent; background: transparent; min-height: 33px; border-radius: 7px; padding: 0 14px }
+.toggle button:hover { color: white }
+.toggle button[aria-pressed=true] { border-color: #384354; background: #242d3b; box-shadow: 0 2px 6px #0005; color: #f7fbff }
+#connected[aria-pressed=true] i { color: #82e4c5 }
+#unplug[aria-pressed=true] i { color: var(--orange) }
+#reset { padding: 0; width: 40px; height: 40px; color: #b7c1d0; background-color: var(--surface) }
+#canvas {
+  position: relative; height: clamp(340px, 33vw, 416px); overflow: hidden;
+  border-radius: 16px; border: 1px solid #2e3542; isolation: isolate;
+  background: radial-gradient(circle,#9daec421 1px,transparent 1.2px) center / 19px 19px,
+              radial-gradient(75% 180% at 50% 110%,#1d283c55,transparent),#131821;
+}
+.screen { position: absolute; border-radius: 9px; background: #11141c; border: 1px solid #667084; padding: 4px; box-shadow: 0 6px 12px #06091144; cursor: pointer; min-width: 0 }
+.screen.selected { border-color: var(--primary); box-shadow: 0 0 0 2px #6aa9ff30,0 8px 18px #03081363 }
+.wall { position: relative; height: 100%; overflow: hidden; border-radius: 5px; background-color: #15213a; container-type: size }
+.wall > svg { position: absolute; width: 100%; height: 100%; inset: 0 }
+.badge { position: absolute; inset: 9% auto auto 6%; display: flex; align-items: center; gap: .35em; font-size: clamp(11px,8cqw,26px); font-weight: 580; line-height: 1; text-shadow: 0 1px 5px #1117; color: #fff }
+.badge i svg { height: .66em; width: .66em }
+.disconnected { border: 1px dashed #7b8494; background: #171d2799; box-shadow: none }
+.disconnected .wall { background: repeating-linear-gradient(130deg,#aebcd407,#aebcd407 1px,transparent 1px,transparent 11px) }
+.disconnected .badge { color: #9da8ba }
+#probe { position: absolute; border: 1px solid #eef5ff; background: #eff5ffed; border-radius: 6px; cursor: grab; box-shadow: 0 5px 16px #0816324d; overflow: hidden; touch-action: none; user-select: none }
+#probe:active { cursor: grabbing }
+.titlebar { gap: 4%; height: 23%; padding: 0 8%; background: #feffff; border-bottom: 1px solid #bbc5d8a3 }
+.titlebar span { width: 32%; height: 19%; background: #c1ccdc; margin-right: auto; border-radius: 4px }
+.titlebar b { background: #96a4b7; border-radius: 50%; width: 4%; aspect-ratio: 1 }
+.mini { height: 77%; display: grid; place-items: center; color: #70819b }
+.mini svg { width: 22px; height: 22px }
+.hud { position: absolute; inset: auto 21px 16px; justify-content: space-between; color: #a7b3c5; pointer-events: none; font-size: 14px; font-weight: 450 }
+.hud span, #notice { gap: 8px }
+#visibility { font-variant-numeric: tabular-nums; color: #76ddba; font-weight: 550 }
+#visibility.warn { color: var(--orange) }
+#monitors { margin: 17px 0 22px; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(224px,100%),1fr)); gap: 12px }
+.monitor { position: relative; display: grid; text-align: left; grid-template-columns: auto 1fr auto; justify-items: start; gap: 4px 14px; padding: 17px 18px; border: 1px solid var(--line); background: var(--surface); border-radius: 12px }
+.monitor[aria-pressed=true] { border-color: #5284c4; background: #182332 }
+.monitor .number { display: grid; place-items: center; grid-row: 1/3; width: 38px; height: 34px; border-radius: 8px; background: color-mix(in srgb,var(--color),transparent 90%); font-size: 16px; color: var(--color) }
+.monitor .name { font-size: 16px; font-weight: 580; overflow: hidden; max-width: 100%; text-overflow: ellipsis }
+.monitor .spec { grid-area: 2/2; font-size: 14px; font-weight: 400; color: #aeb8c8; font-variant-numeric: tabular-nums }
+.monitor .spec em { font-style: normal; margin: 0 7px; color: #697789 }
+.monitor .flag { font-size: 11px; line-height: 19px; padding: 0 6px; color: #b8c5d8; background: #ffffff0b; border: 1px solid #ffffff0a; border-radius: 5px; margin-left: 8px; vertical-align: 2px; display: inline-block }
+.monitor .flag.off { color: var(--orange) }
+.radio { width: 16px; height: 16px; border: 1px solid #465162; border-radius: 50%; grid-area: 1/3/3; justify-self: end }
+.monitor[aria-pressed=true] .radio { border: 4px solid #78b4ff; background: #132234 }
+.footer { justify-content: space-between; gap: 14px; margin-bottom: 24px }
+#notice { color: var(--muted); font-size: 14px }
+#copy { border: 0; background: none; color: var(--primary); padding: 0 3px }
+#copy:hover { color: #c7e0ff }
+#message { display: block; position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); padding: 12px 18px; border-radius: 10px; background: #eef5ff; color: #142337; font-weight: 500; box-shadow: 0 6px 20px #0004 }
+#message[hidden] { display: none }
+@media (max-width: 860px) {
+  .section { display:none }
+  .monitor { gap: 3px 9px; padding: 13px 10px }
+  .monitor .spec { font-size: 12px }
+  .monitor .number { width: 28px }
+}
+@media (max-width: 680px) {
+  .bar, .controls { gap: 10px }
+  .bar { min-height: 64px }
+  .brand { font-size: 19px; gap: 7px }
+  .brand svg { width: 28px }
+  .actions { gap: 7px }
+  .bar button { padding: 0 7px; font-size: 12px; gap: 6px }
+  .bar button i { display: none }
+  .picker { font-size: 23px; width: 100% }
+  .controls { margin: 22px 0 13px }
+  .controls .actions { margin: 0; width: 100%; justify-content: space-between }
+  .toggle button { font-size: 13px; padding: 0 9px }
+  .screen { padding: 1px; border-radius: 4px }
+  .wall { border-radius: 3px }
+  #canvas { height: 256px }
+  .hud { font-size: 11px; inset: auto 10px 11px }
+  #monitors { grid-template-columns: 1fr; gap: 7px; margin: 12px 0 15px }
+  .monitor { padding: 10px 14px }
+  .monitor .name { font-size: 14px }
+  .footer { flex-wrap: wrap; gap: 4px }
+  #notice { font-size: 12px }
+  .mini svg { width: 12px; height: 12px }
+}

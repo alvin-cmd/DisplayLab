@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+  <title>DisplayLab · Layout preview</title>
+  <style>/*STYLE*/</style>
+</head>
+<body>
+  <header>
+    <div class="bar container">
+      <div class="brand"><!--ICON-->DisplayLab</div>
+      <span class="section">Layout preview</span>
+      <div class="actions">
+        <input hidden type="file" id="file" accept=".json,application/json">
+        <button id="import" class="quiet"><i data-icon="import"></i>Import</button>
+        <button id="export"><i data-icon="download"></i>Export JSON</button>
+      </div>
+    </div>
+  </header>
+  <main class="container">
+    <div class="controls">
+      <label class="picker">
+        <span id="title"></span><i data-icon="chevron"></i>
+        <select id="layout" aria-label="Choose layout"></select>
+      </label>
+      <div class="actions">
+        <div class="toggle" role="group" aria-label="Preview state">
+          <button id="connected" aria-pressed="true"><i data-icon="link"></i>Connected</button>
+          <button id="unplug" aria-pressed="false"><i data-icon="unlink"></i><span>Unplug</span></button>
+        </div>
+        <button id="reset" title="Reset preview" aria-label="Reset preview"><i data-icon="reset"></i></button>
+      </div>
+    </div>
+    <div id="canvas">
+      <div id="screens"></div>
+      <div id="probe" role="group" aria-label="Test window. Drag or use arrow keys to move." tabindex="0">
+        <div class="titlebar"><span></span><b></b><b></b><b></b></div>
+        <div class="mini"><i data-icon="drag"></i></div>
+      </div>
+      <div class="hud">
+        <span class="drag-help"><i data-icon="move"></i>Drag the test window</span>
+        <span id="visibility" aria-live="polite"></span>
+      </div>
+    </div>
+    <div id="monitors" role="group" aria-label="Select a display to disconnect"></div>
+    <div class="footer">
+      <span id="notice"><i data-icon="info"></i><span>Preview only. Your desktop stays unchanged.</span></span>
+      <button id="copy"><i data-icon="code"></i>Copy MCP call</button>
+    </div>
+    <output id="message" hidden></output>
+  </main>
+  <script type="application/json" id="data">/*DATA*/</script>
+  <script>/*SCRIPT*/</script>
+</body>
+</html>
