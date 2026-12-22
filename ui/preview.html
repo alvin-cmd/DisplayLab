@@ -21,10 +21,13 @@
   </header>
   <main class="container">
     <div class="controls">
-      <label class="picker">
-        <span id="title"></span><i data-icon="chevron"></i>
-        <select id="layout" aria-label="Choose layout"></select>
-      </label>
+      <div class="select-group">
+        <label class="picker">
+          <span id="title"></span><i data-icon="chevron"></i>
+          <select id="layout" aria-label="Choose layout"></select>
+        </label>
+        <button id="edit" title="Edit layout" aria-label="Edit layout"><i data-icon="edit"></i></button>
+      </div>
       <div class="actions">
         <div class="toggle" role="group" aria-label="Preview state">
           <button id="connected" aria-pressed="true"><i data-icon="link"></i>Connected</button>
@@ -51,6 +54,25 @@
     </div>
     <output id="message" hidden></output>
   </main>
+  <dialog id="editor" aria-labelledby="edit-title">
+    <form id="form">
+      <h2 id="edit-title">Edit layout</h2>
+      <p>Use pixels from the top left of the primary screen. Its position is (0, 0). Adjacent displays need to share an edge.</p>
+      <label class="field">Layout name<input id="name" maxlength="60" required></label>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Display ID</th><th>X</th><th>Y</th><th>Width</th><th>Height</th><th>Scale %</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <button id="add" type="button">+ Add display</button>
+      <p id="issue" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="quiet" id="cancel">Cancel</button>
+        <button type="submit" class="apply">Preview layout</button>
+      </div>
+    </form>
+  </dialog>
   <script type="application/json" id="data">/*DATA*/</script>
   <script>/*SCRIPT*/</script>
 </body>

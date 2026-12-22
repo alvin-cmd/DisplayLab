@@ -1,6 +1,7 @@
 const $ = id => document.getElementById(id);
 const { presets, initial, unplug } = JSON.parse($('data').textContent);
 const icons = {
+  edit: '<path d="m4 16 13-13 4 4L8 20l-5 1zM14 6l4 4"/>',
   import: '<path d="M12 16V3m-5 5 5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/>',
   download: '<path d="M12 3v13m-5-5 5 5 5-5M3 16v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/>',
   star: '<path fill="currentColor" d="m12 2 3 6.4 7 1-5 4.9 1.2 7L12 18l-6.2 3.3 1.2-7-5-4.9 7-1z"/>',
@@ -222,9 +223,7 @@ $('file').onchange=async e=>{
     if (file.size>65536) throw Error();
     const layout=JSON.parse(await file.text());
     if (!validate(layout)) throw Error();
-    choices.push(layout);
-    $('layout').add(new Option(layout.name));
-    activate(choices.length-1,null);
+    addLayout(layout);
   } catch {
     notify('Select a valid DisplayLab layout JSON file.');
   }
@@ -243,6 +242,67 @@ $('copy').onclick=async()=>{
     await navigator.clipboard.writeText(text);
     notify('Copied preview_layout with both visibility measurements.');
   }catch{window.prompt('Copy the MCP tool call',text)}
+};
+function addLayout(layout) {
+  choices.push(layout);
+  $('layout').add(new Option(layout.name));
+  activate(choices.length-1,null);
+}
+const fields = ['id','x','y','width','height','scale'];
+function readRows() {
+  return Array.from($('rows').rows,row => Object.fromEntries(fields.map((key,i)=>{
+    const input=row.cells[i].firstChild;
+    return [key,i===0 ? input.value : input.valueAsNumber];
+  })));
+}
+function addRow(m) {
+  const row=$('rows').insertRow();
+  for (const key of fields) {
+    const input=document.createElement('input');
+    input.required=true;
+    input.setAttribute('aria-label',key);
+    if (key==='id') input.pattern='[a-zA-Z0-9_\\-]{1,32}';
+    else {
+      input.type='number';
+      const position=key==='x'||key==='y';
+      input.min=position?-32768:key==='scale'?100:320;
+      input.max=position?32767:key==='scale'?500:8192;
+    }
+    input.value=m[key];
+    row.insertCell().append(input);
+  }
+  const remove=document.createElement('button');
+  remove.type='button';
+  remove.innerText='×';
+  remove.setAttribute('aria-label','Remove display');
+  remove.onclick=()=>{row.remove();$('add').disabled=false};
+  row.insertCell().append(remove);
+  $('add').disabled=$('rows').rows.length>=8;
+}
+$('edit').onclick=()=>{
+  $('name').value=current.name;
+  $('rows').replaceChildren();
+  $('issue').textContent='';
+  current.monitors.forEach(addRow);
+  $('editor').showModal();
+};
+$('cancel').onclick=()=>$('editor').close();
+$('add').onclick=()=>{
+  const rows=readRows();
+  const east=rows.sort((a,b)=>(b.x+b.width)-(a.x+a.width))[0];
+  let n=1;
+  while(rows.some(m=>m.id==='display-'+n)) n++;
+  addRow({id:'display-'+n,x:east?east.x+east.width:0,y:east?east.y:0,width:1920,height:1080,scale:100});
+};
+$('form').onsubmit=e=>{
+  e.preventDefault();
+  const layout={name:$('name').value.trim(),monitors:readRows()};
+  if (!validate(layout)) {
+    $('issue').textContent='Check for duplicate IDs, gaps or overlaps. Place one display at (0, 0).';
+    return;
+  }
+  $('editor').close();
+  addLayout(layout);
 };
 choices.forEach(layout=>$('layout').add(new Option(layout.name)));
 activate(0,unplug);
