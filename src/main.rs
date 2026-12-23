@@ -126,11 +126,8 @@ fn main() -> Result<()> {
         }
         #[cfg(windows)]
         Command::Doctor => {
-            let desktop = native::inspect()?;
-            println!(
-                "Windows desktop: {} active display(s)",
-                desktop.monitors.len()
-            );
+            let count = native::preflight()?;
+            println!("Windows desktop: {count} active display(s), configuration validated");
             println!(
                 "Parsec VDD: {}",
                 if native::available()? {

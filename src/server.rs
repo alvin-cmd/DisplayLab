@@ -140,11 +140,19 @@ impl Server {
                     .map(|w| json!(w))
                     .unwrap_or_else(|e| json!({"error":e.to_string()}))
             });
-            Ok(
-                json!({"desktop":layout,"driver_detected":native::available()?,
-                "live_enabled":self.live,"virtual_primary":self.primary,"window":window,
-                "expires_in_seconds":active.as_ref().map(|a|a.deadline.saturating_duration_since(Instant::now()).as_secs())}),
-            )
+            let remaining = active.as_ref().map(|a| {
+                a.deadline
+                    .saturating_duration_since(Instant::now())
+                    .as_secs()
+            });
+            Ok(json!({
+                "desktop": layout,
+                "driver_detected": native::available()?,
+                "live_enabled": self.live,
+                "virtual_primary": self.primary,
+                "window": window,
+                "expires_in_seconds": remaining
+            }))
         })())
     }
 
@@ -169,10 +177,12 @@ impl Server {
             if let Some(id) = &input.unplug {
                 layout.monitor(id)?;
             }
-            let mut out = json!({"layout":layout,"unplug":input.unplug,"mode":"preview"});
+            let mut out = json!({"layout": layout, "unplug": input.unplug, "mode": "preview"});
             if let Some(w) = input.window {
-                out["visible_percent"] = json!({"before":w.visible_percent(&layout,None)?,
-                    "after":w.visible_percent(&layout,input.unplug.as_deref())?});
+                out["visible_percent"] = json!({
+                    "before": w.visible_percent(&layout, None)?,
+                    "after": w.visible_percent(&layout, input.unplug.as_deref())?
+                });
             }
             Ok(out)
         })())

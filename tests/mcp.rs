@@ -103,6 +103,24 @@ fn preview_has_no_mutating_routes() {
 }
 
 #[test]
+fn plays_a_window_position_from_the_html_preview() {
+    let mut client = Client::new(&[]);
+    let res = client.call(
+        "preview_layout",
+        json!({
+            "layout":serde_json::from_str::<Value>(include_str!("../layouts/studio.json")).unwrap(),
+            "unplug":"right",
+            "window":{"x":2205,"y":170,"width":1152,"height":720}
+        }),
+    );
+    assert_eq!(
+        res["result"]["structuredContent"]["visible_percent"],
+        json!({"before":100.0,"after":30.82}),
+        "{res}"
+    );
+}
+
+#[test]
 fn live_mode_still_requires_a_target_for_screenshots() {
     let mut client = Client::new(&["--live"]);
     let names = client.names();

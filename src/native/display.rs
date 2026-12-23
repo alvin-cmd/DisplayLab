@@ -3,7 +3,12 @@
 
 use crate::layout::{Layout, Monitor};
 use anyhow::{Context, Result, bail, ensure};
-use std::{io, ptr::null_mut};
+use std::{
+    collections::{BTreeMap, HashSet},
+    io,
+    mem::size_of,
+    ptr::null_mut,
+};
 use windows_sys::Win32::{
     Devices::Display::*,
     Foundation::{ERROR_INSUFFICIENT_BUFFER, POINT},
@@ -107,9 +112,6 @@ impl Topology {
     }
 }
 
-use std::collections::BTreeMap;
-use std::mem::size_of;
-
 pub(super) type Screens = BTreeMap<String, Monitor>;
 
 fn key(path: &DISPLAYCONFIG_PATH_INFO) -> Result<String> {
@@ -150,22 +152,28 @@ impl Topology {
         Ok(screens)
     }
 
+    fn submit(&self, mode: SET_DISPLAY_CONFIG_FLAGS) -> Result<()> {
+        let flags = mode | SDC_USE_SUPPLIED_DISPLAY_CONFIG | SDC_ALLOW_CHANGES;
+        let code = unsafe {
+            SetDisplayConfig(
+                self.paths.len() as u32,
+                self.paths.as_ptr(),
+                self.modes.len() as u32,
+                self.modes.as_ptr(),
+                flags,
+            )
+        };
+        check(code).context("Windows refused the display layout")
+    }
+
+    pub fn validate(&self) -> Result<()> {
+        self.submit(SDC_VALIDATE)
+    }
+
     pub fn apply(&self) -> Result<()> {
         // Keep this out of the persistent Windows display configuration.
-        for mode in [SDC_VALIDATE, SDC_APPLY] {
-            let flags = mode | SDC_USE_SUPPLIED_DISPLAY_CONFIG | SDC_ALLOW_CHANGES;
-            let code = unsafe {
-                SetDisplayConfig(
-                    self.paths.len() as u32,
-                    self.paths.as_ptr(),
-                    self.modes.len() as u32,
-                    self.modes.as_ptr(),
-                    flags,
-                )
-            };
-            check(code).context("Windows refused the display layout")?;
-        }
-        Ok(())
+        self.validate()?;
+        self.submit(SDC_APPLY)
     }
 
     pub fn arrange(mut self, planned: &Screens) -> Result<()> {
@@ -173,7 +181,7 @@ impl Topology {
             planned.len() == self.paths.len(),
             "active display count changed during setup"
         );
-        let mut used = std::collections::HashSet::new();
+        let mut used = HashSet::new();
         for p in &mut self.paths {
             let target = key(p)?;
             let desired = planned

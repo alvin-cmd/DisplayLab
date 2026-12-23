@@ -28,6 +28,15 @@ pub fn available() -> Result<bool> {
     Ok(adapter::path()?.is_some())
 }
 
+pub fn preflight() -> Result<usize> {
+    let current = Topology::read()?;
+    let outputs = current.screens()?;
+    current
+        .validate()
+        .context("Windows cannot validate the original configuration for restoration")?;
+    Ok(outputs.len())
+}
+
 fn wait_for(condition: impl Fn(&Screens) -> bool) -> Result<Screens> {
     let deadline = Instant::now() + Duration::from_secs(6);
     loop {
@@ -112,6 +121,9 @@ impl Session {
             "Parsec VDD is missing. Use preview or install the adapter on a Windows test PC."
         );
         let original = Topology::read()?;
+        original
+            .validate()
+            .context("cannot validate the original desktop")?;
         let host = original.screens()?;
         ensure!(
             !host.keys().any(|id| virtual_target(id)),
@@ -208,8 +220,8 @@ impl Session {
             .as_mut()
             .context("adapter closed")?
             .unplug(link.slot)?;
-        let link = self.links.remove(id).unwrap();
         wait_for(|screens| !screens.contains_key(&link.path))?;
+        self.links.remove(id);
         Ok(())
     }
 
@@ -224,7 +236,6 @@ impl Session {
             }
         }
         let removed = adapter.clear();
-        drop(adapter);
         let remaining = wait_for(|screens| screens.keys().eq(self.host.keys()))
             .context("host displays changed, skipping restoration of a stale configuration")?;
         if !matches(&remaining, &self.host, true) {
