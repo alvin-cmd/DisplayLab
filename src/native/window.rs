@@ -168,22 +168,30 @@ fn capture(hwnd: HWND, width: u32, height: u32) -> Result<Vec<u8>> {
             anyhow::bail!("could not allocate bitmap")
         }
         let previous = SelectObject(dc, bitmap);
-        // Off-screen controls can reject PrintWindow but handle WM_PRINT.
-        let printed = !previous.is_null()
-            && (PrintWindow(hwnd, dc, PW_RENDERFULLCONTENT) != 0
-                || SendMessageTimeoutW(
-                    hwnd,
-                    WM_PRINT,
-                    dc as usize,
-                    (PRF_CLIENT | PRF_CHILDREN | PRF_NONCLIENT | PRF_ERASEBKGND) as isize,
-                    SMTO_ABORTIFHUNG | SMTO_ERRORONEXIT,
-                    1000,
-                    null_mut(),
-                ) != 0);
-        GdiFlush();
+        let len = (width * height * 4) as usize;
+        // Full-content capture can succeed with an empty frame when the window
+        // is entirely off screen. Let the app repaint via ordinary PrintWindow.
+        let mut printed = !previous.is_null()
+            && [PW_RENDERFULLCONTENT, 0].into_iter().any(|flags| {
+                std::ptr::write_bytes(pixels.cast::<u8>(), 0, len);
+                let ok = PrintWindow(hwnd, dc, flags) != 0;
+                GdiFlush();
+                ok && !is_blank(std::slice::from_raw_parts(pixels.cast::<u8>(), len))
+            });
+        if !previous.is_null() && !printed {
+            printed = SendMessageTimeoutW(
+                hwnd,
+                WM_PRINT,
+                dc as usize,
+                (PRF_CLIENT | PRF_CHILDREN | PRF_NONCLIENT | PRF_ERASEBKGND) as isize,
+                SMTO_ABORTIFHUNG | SMTO_ERRORONEXIT,
+                1000,
+                null_mut(),
+            ) != 0;
+            GdiFlush();
+        }
         let data = if printed {
-            let rgba =
-                std::slice::from_raw_parts(pixels.cast::<u8>(), (width * height * 4) as usize);
+            let rgba = std::slice::from_raw_parts(pixels.cast::<u8>(), len);
             rgba.as_chunks::<4>()
                 .0
                 .iter()
@@ -208,6 +216,15 @@ fn capture(hwnd: HWND, width: u32, height: u32) -> Result<Vec<u8>> {
     encoder.set_depth(png::BitDepth::Eight);
     encoder.write_header()?.write_image_data(&rgb)?;
     Ok(out)
+}
+
+// The fourth byte of a BI_RGB pixel is reserved and may be non-zero.
+fn is_blank(pixels: &[u8]) -> bool {
+    pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .all(|p| p[..3] == [0, 0, 0])
 }
 
 #[test]

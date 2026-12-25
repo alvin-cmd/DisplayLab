@@ -34,3 +34,67 @@ fn inspect_round_trip() {
     assert!(output.status.success());
     assert_eq!(saved, output.stdout);
 }
+
+#[cfg(windows)]
+#[test]
+#[ignore = "requires an interactive Windows desktop"]
+fn probe_captures_an_offscreen_window_in_another_process() {
+    use std::{ptr::null_mut, thread, time::Duration};
+    use windows_sys::{Win32::UI::WindowsAndMessaging::*, core::w};
+
+    // Keep the fixture out of the taskbar and never give it focus.
+    let hwnd = unsafe {
+        CreateWindowExW(
+            WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
+            w!("STATIC"),
+            w!("DisplayLab capture test"),
+            WS_POPUP | WS_VISIBLE,
+            -13000,
+            -15000,
+            400,
+            160,
+            null_mut(),
+            null_mut(),
+            null_mut(),
+            std::ptr::null(),
+        )
+    };
+    assert!(!hwnd.is_null());
+    let pid = std::process::id();
+    let path = std::env::temp_dir().join(format!("displaylab-probe-{pid}.png"));
+    let png = path.clone();
+    let probe = thread::spawn(move || {
+        cli()
+            .args(["probe", &pid.to_string(), "--png"])
+            .arg(png)
+            .output()
+    });
+    // The executable asks this thread to paint the window synchronously.
+    while !probe.is_finished() {
+        let mut msg = MSG::default();
+        unsafe {
+            while PeekMessageW(&mut msg, hwnd, 0, 0, PM_REMOVE) != 0 {
+                DispatchMessageW(&msg);
+            }
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    unsafe {
+        DestroyWindow(hwnd);
+    }
+    let out = probe.join().unwrap().unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let bytes = fs::read(&path).unwrap();
+    fs::remove_file(path).unwrap();
+    assert!(bytes.starts_with(b"\x89PNG"));
+    let report: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(report["pid"], pid);
+    assert_eq!(
+        report["window"]["width"],
+        u32::from_be_bytes(bytes[16..20].try_into().unwrap())
+    );
+}
