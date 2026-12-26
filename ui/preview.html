@@ -10,90 +10,107 @@
 <body>
   <a class="skip" href="#plot">Skip to window controls</a>
   <main>
-    <section class="panel setup" aria-label="Layout preview">
-      <header>
-        <h1><!--ICON-->DisplayLab</h1>
+    <header>
+      <h1><!--ICON-->DisplayLab</h1>
+      <div class="picker-wrap">
+        <label class="picker" title="Choose a layout"><span id="title"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          <select id="layout" aria-label="Choose layout"></select>
+        </label>
+        <button id="edit" title="Edit layout" aria-label="Edit layout"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l4 4M4 20l5-1L21 7a2.8 2.8 0 00-4-4L5 15z"/></svg></button>
+      </div>
+      <div class="files">
+        <input hidden type="file" id="file" accept=".json,application/json">
+        <button id="import" aria-label="Import JSON" title="Import layout"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3M7 8l5-5 5 5M4 14v5a2 2 0 002 2h12a2 2 0 002-2v-5"/></svg><span>Import</span></button>
+        <button id="export" aria-label="Export JSON" title="Export layout"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v13M7 11l5 5 5-5M4 15v4a2 2 0 002 2h12a2 2 0 002-2v-4"/></svg><span>Export JSON</span></button>
+      </div>
+    </header>
+    <section class="setup" aria-label="Layout preview">
+      <div class="line heading">
+        <h2>Displays</h2><span id="count"></span>
         <div class="toggle" role="group" aria-label="Preview state">
           <button id="connected" aria-pressed="true">Connected</button>
           <button id="unplug" aria-pressed="false">Unplugged</button>
         </div>
-        <button id="edit" title="Edit layouts" aria-label="Edit layout">
-          <svg width="22" height="22" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25">
-            <circle cx="12" cy="12" r="8.2"/><circle cx="12" cy="12" r="3.1"/>
-            <path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2.2 2.2m11.2 11.2 2.2 2.2M4.2 19.8l2.2-2.2M17.6 6.4l2.2-2.2"/>
-          </svg>
-        </button>
-      </header>
-      <div class="summary">
-        <div class="line"><span>Window visibility</span><span id="mode">Layout preview</span></div>
+      </div>
+      <div id="canvas">
+        <div id="screens"></div>
+        <div id="probe" role="group" aria-label="Test window" tabindex="0">
+          <span></span><i></i><div id="grip" title="Drag to resize" aria-hidden="true"></div>
+        </div>
+      </div>
+      <div class="monitor table-heading" aria-hidden="true"><span>Display</span><span>Resolution</span><span>Scale</span><span>Unplug</span></div>
+      <div id="monitors" role="group" aria-label="Choose which display to unplug"></div>
+    </section>
+    <section id="plot" class="details" aria-label="Window measurements">
+      <div class="line heading"><h2>Window visibility</h2>
+        <button id="chart-open" class="subtle end" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v17h18M6 15l4-6 4 3 6-9"/></svg>Graph</button></div>
+      <div class="reading">
         <output id="visibility" aria-live="polite"></output>
-        <div class="line"><span id="area"></span><button class="accent" id="compare"></button></div>
+        <button id="compare" title="Compare window visibility"></button>
       </div>
-      <div class="displays section">
-        <div class="line">
-          <h2>Displays</h2>
-          <label class="picker">
-            <span id="title"></span><span class="chevron">›</span>
-            <select id="layout" aria-label="Choose layout"></select>
-          </label>
-          <span id="count" class="end"></span>
-        </div>
-        <div id="canvas">
-          <div id="screens"></div>
-          <div id="probe" role="group" aria-label="Test window. Drag or use arrow keys to move." tabindex="0">
-            <span></span><i></i>
-          </div>
-        </div>
-        <div id="monitors" role="group" aria-label="Choose the screen to unplug"></div>
-      </div>
-      <div class="line section actions">
-        <input hidden type="file" id="file" accept=".json,application/json">
-        <button id="import">Import</button>
-        <button id="export">Export JSON</button>
-        <button id="copy" class="accent end">Copy MCP call
-          <svg width="16" height="16" aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.3">
-            <rect x="6" y="6" width="10" height="10" rx="2"/><path d="M12 4V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h1"/>
-          </svg>
-        </button>
-      </div>
-    </section>
-    <section id="plot" class="panel details" aria-label="Window measurements">
-      <div class="line"><h2>Test window</h2><button class="secondary" id="reset">Reset <span class="chevron">›</span></button>
-        <label class="end target">Unplug <span id="which"></span><span class="chevron">›</span>
-          <select id="target" aria-label="Display to unplug"></select>
+      <span id="area"></span>
+      <div class="segments" aria-hidden="true" id="bar"></div>
+      <div id="shares"></div>
+      <div class="window">
+        <div class="line"><h2>Test window</h2><button class="subtle end" id="reset"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a8 8 0 118 10 8 8 0 01-7-4M4 4v6h6"/></svg>Reset</button></div>
+        <label class="option"><span>Size</span><span class="select"><span id="size-name"></span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          <select id="size" aria-label="Test window size">
+            <option value="800x600">800 × 600</option>
+            <option value="1024x768">1024 × 768</option>
+            <option value="1280x720">1280 × 720</option>
+            <option value="1440x900">1440 × 900</option>
+            <option value="1920x1080">1920 × 1080</option>
+            <option value="2560x1440">2560 × 1440</option>
+            <option value="custom">Custom size…</option>
+          </select></span>
         </label>
-      </div>
-      <form class="coords" id="coords">
-        <label>X<input type="number" id="x" required min="-65536" max="65536"></label>
-        <label>Y<input type="number" id="y" required min="-65536" max="65536"></label>
-        <label>Width<input type="number" id="width" required min="1" max="8192"></label>
-        <label>Height<input type="number" id="height" required min="1" max="8192"></label>
-      </form>
-      <div class="section">
-        <div class="line"><h2>Window share</h2><span class="end" id="state"></span></div>
-        <div class="segments" aria-hidden="true" id="bar"></div>
-        <div id="shares"></div>
-      </div>
-      <div class="section sweep">
-        <div class="line"><h2>Visibility</h2><span class="secondary">By X position</span><span class="end" id="at"></span></div>
-        <div class="chart">
-          <svg id="graph" viewBox="0 0 400 112" preserveAspectRatio="none" aria-hidden="true"></svg>
-          <input type="range" id="scrub" aria-label="Test window X position" step="1">
-        </div>
-        <div class="line axis"><span id="first"></span><span id="last"></span></div>
-        <div class="line legend"><span>Connected</span><span id="legend"></span></div>
+        <label class="option"><span>Unplug</span><span class="select"><span id="which"></span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><select id="target" aria-label="Display to unplug"></select></span></label>
+        <button id="precision" aria-haspopup="dialog"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0m7 10a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0"/></svg>Position &amp; size</button>
       </div>
     </section>
+    <footer>
+      <span class="hint"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M12 3v18M6 9l-3 3 3 3M18 9l3 3-3 3M9 6l3-3 3 3M9 18l3 3 3-3"/></svg>Drag the window or resize it from the corner.</span>
+      <button id="recover" title="Move the window onto a connected display"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 9L3 3m6 0v6H3m12 6l6 6m-6 0v-6h6M9 15l-6 6m0-6h6v6M15 9l6-6m0 6h-6V3"/></svg><span>Fit to screen</span></button>
+      <button id="copy" class="apply"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 6l-6 6 6 6m10-12l6 6-6 6M14 4l-4 16"/></svg>Copy MCP call</button>
+    </footer>
     <output id="message" hidden></output>
   </main>
+
+  <dialog id="bounds" aria-labelledby="bounds-title">
+    <form id="coords">
+      <h2 id="bounds-title">Position &amp; size</h2>
+      <p>These values describe the test window in physical pixels. Choose a display to measure from its top-left corner.</p>
+      <label class="option"><span>Measure from</span><span class="select"><span id="origin-label"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><select id="origin" aria-label="Coordinate origin"></select></span></label>
+      <div class="coords">
+        <label>Left (X)<input type="number" id="x" required></label>
+        <label>Top (Y)<input type="number" id="y" required></label>
+        <label>Width<input type="number" id="width" required min="1" max="8192"></label>
+        <label>Height<input type="number" id="height" required min="1" max="8192"></label>
+      </div>
+      <p id="actual"></p>
+      <div class="actions line"><button type="button" class="end" id="cancel-bounds">Cancel</button><button type="submit" class="apply">Apply</button></div>
+    </form>
+  </dialog>
+  <dialog id="sweep" aria-labelledby="graph-title">
+    <div class="line"><h2 id="graph-title">Visibility by horizontal position</h2>
+      <button class="end" id="chart-close" aria-label="Close graph"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg></button></div>
+    <p>Drag the marker to move the window horizontally. Use the arrow keys to move one pixel at a time.</p>
+    <div class="line"><b id="at"></b><span id="chart-value" class="end"></span></div>
+    <div class="chart">
+      <svg id="graph" viewBox="0 0 400 112" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <input type="range" id="scrub" aria-label="Test window X position" step="1">
+    </div>
+    <div class="line axis"><span id="first"></span><span id="last"></span></div>
+    <div class="line legend"><span>Connected</span><span id="legend"></span></div>
+  </dialog>
   <dialog id="editor" aria-labelledby="edit-title">
     <form id="form">
       <h2 id="edit-title">Edit layout</h2>
-      <p>Set the primary display at (0, 0). Use negative offsets for screens above it or to its left.</p>
+      <p>Enter each screen’s size and top-left corner in physical pixels. Set the primary display at (0, 0). Place the other screens along a shared edge.</p>
       <label class="field">Layout name<input id="name" maxlength="60" required></label>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Display ID</th><th>X</th><th>Y</th><th>Width</th><th>Height</th><th>Scale %</th><th></th></tr></thead>
+          <thead><tr><th>Display ID</th><th>Left (X)</th><th>Top (Y)</th><th>Width</th><th>Height</th><th>Scale %</th><th></th></tr></thead>
           <tbody id="rows"></tbody>
         </table>
       </div>

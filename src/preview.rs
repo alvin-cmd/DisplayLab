@@ -1,5 +1,6 @@
 use crate::layout::{Layout, PRESETS};
 use anyhow::Result;
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::json;
 
 pub fn page(layout: &Layout, unplug: Option<&str>) -> Result<String> {
@@ -16,6 +17,10 @@ pub fn page(layout: &Layout, unplug: Option<&str>) -> Result<String> {
     let safe = data.to_string().replace('<', r"\u003c");
     Ok(include_str!("../ui/preview.html")
         .replace("/*STYLE*/", include_str!("../ui/style.css"))
+        .replace(
+            "/*WALLPAPER*/",
+            &STANDARD.encode(include_bytes!("../ui/dusk.webp")),
+        )
         .replace("<!--ICON-->", include_str!("../ui/icon.svg"))
         .replace("/*SCRIPT*/", include_str!("../ui/preview.js"))
         .replace("/*DATA*/", &safe))

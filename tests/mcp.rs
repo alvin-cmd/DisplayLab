@@ -90,7 +90,13 @@ fn preview_has_no_mutating_routes() {
         denied.get("error").is_some() || denied["result"]["isError"] == true,
         "{denied}"
     );
-    let out=client.call("preview_layout",json!({"preset":"studio","unplug":"left","window":{"x":-200,"y":500,"width":800,"height":600}}));
+    let out = client.call(
+        "preview_layout",
+        json!({
+            "preset": "studio", "unplug": "left",
+            "window": {"x": -200, "y": 500, "width": 800, "height": 600}
+        }),
+    );
     assert_eq!(
         out["result"]["structuredContent"]["visible_percent"]["after"], 75.0,
         "{out}"
@@ -103,21 +109,26 @@ fn preview_has_no_mutating_routes() {
 }
 
 #[test]
-fn plays_a_window_position_from_the_html_preview() {
+fn replay_studio_disconnect_and_check_the_last_visible_column() {
     let mut client = Client::new(&[]);
-    let res = client.call(
-        "preview_layout",
-        json!({
-            "layout":serde_json::from_str::<Value>(include_str!("../layouts/studio.json")).unwrap(),
-            "unplug":"right",
-            "window":{"x":2205,"y":170,"width":1152,"height":720}
-        }),
-    );
-    assert_eq!(
-        res["result"]["structuredContent"]["visible_percent"],
-        json!({"before":100.0,"after":30.82}),
-        "{res}"
-    );
+    let layout: Value = serde_json::from_str(include_str!("../layouts/studio.json")).unwrap();
+    // The test window starts half on each display. At x = 1280 its right
+    // edge lies exactly on the boundary of the primary display.
+    for (x, expected) in [(1920, 50.0), (1280, 100.0), (1281, 99.92)] {
+        let res = client.call(
+            "preview_layout",
+            json!({
+                "layout": layout,
+                "unplug": "right",
+                "window": {"x": x, "y": 360, "width": 1280, "height": 720}
+            }),
+        );
+        assert_eq!(
+            res["result"]["structuredContent"]["visible_percent"],
+            json!({"before": 100.0, "after": expected}),
+            "x = {x}: {res}"
+        );
+    }
 }
 
 #[test]

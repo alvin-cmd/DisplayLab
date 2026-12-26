@@ -9,7 +9,10 @@ const percent = (pixels, total) => Math.round((pixels * 10000) / total) / 100 + 
 const dropped = m => detached && m.id === target;
 const primary = m => !m.x && !m.y;
 const coords = ['x', 'y', 'width', 'height'];
-const ink = ['#8392a8', '#9ccfff', '#afaff0', '#b9dee9', '#c8b6da', '#74bcbb', '#c1cc95', '#d49aa0'];
+// Changing the reference display translates the corner, never the dimensions.
+const offset = key => (key === 'x' || key === 'y' ? origin[key] : 0);
+const ink = ['#70dbc6', '#84c5ff', '#b6a1ff', '#ffc069', '#c687b8', '#95d5cb', '#c1cc95', '#d49aa0'];
+let origin, saved;
 let current, target, detached, rect, transform, drag, toast;
 
 function activate(index, remove) {
@@ -19,30 +22,41 @@ function activate(index, remove) {
   target = remove || current.monitors.at(-1).id;
   detached = Boolean(remove);
   $('target').replaceChildren(...current.monitors.map(m => new Option(label(m.id), m.id)));
+  origin = current.monitors.find(primary);
+  $('origin').replaceChildren(
+    ...current.monitors.map(m => new Option(label(m.id) + (primary(m) ? ' (primary)' : ''), m.id))
+  );
   centerProbe();
   render();
 }
 
+// Start with a familiar window split evenly across two adjacent displays.
 function centerProbe() {
   const m = current.monitors.find(m => m.id === target);
-  const width = Math.min(1152, Math.round(m.width * 0.62));
-  const height = Math.min(720, Math.round(m.height * 0.66));
-  const left = current.monitors.find(
-    o => o.x + o.width === m.x && o.y < m.y + m.height && o.y + o.height > m.y
-  );
-  if (left) {
-    // Start across a seam so the first disconnect shows a partial loss.
-    const bottom = Math.min(m.y + m.height, left.y + left.height);
-    const top = Math.max(m.y, left.y);
-    const y = top + Math.round(Math.max(0, bottom - top - height) / 3);
-    rect = { x: m.x - Math.round(width / 3), y, width, height };
-  } else {
-    rect = {
-      x: m.x + Math.round((m.width - width) / 2),
-      y: m.y + Math.round((m.height - height) / 2),
-      width,
-      height,
-    };
+  const width = Math.min(1280, m.width);
+  const height = Math.min(720, m.height);
+  rect = {
+    x: m.x + Math.floor((m.width - width) / 2),
+    y: m.y + Math.floor((m.height - height) / 2),
+    width,
+    height,
+  };
+  for (const n of current.monitors) {
+    if (m === n) continue;
+    const top = Math.max(m.y, n.y);
+    const bottom = Math.min(m.y + m.height, n.y + n.height);
+    const left = Math.max(m.x, n.x);
+    const right = Math.min(m.x + m.width, n.x + n.width);
+    if (left === right && bottom - top >= height && n.width * 2 >= width) {
+      rect.x = left - Math.floor(width / 2);
+      rect.y = Math.floor((top + bottom - height) / 2);
+      return;
+    }
+    if (top === bottom && right - left >= width && n.height * 2 >= height) {
+      rect.x = Math.floor((left + right - width) / 2);
+      rect.y = top - Math.floor(height / 2);
+      return;
+    }
   }
 }
 
@@ -53,6 +67,7 @@ function area(m, x) {
 }
 
 function shareRow(name, pixels, color) {
+  if (!pixels) return;
   const row = document.createElement('div');
   row.className = 'share';
   row.style.setProperty('--color', color);
@@ -62,7 +77,6 @@ function shareRow(name, pixels, color) {
   row.children[1].textContent = format(pixels) + ' px';
   row.children[2].textContent = percent(pixels, rect.width * rect.height);
   $('shares').append(row);
-  if (!pixels) return;
   const segment = document.createElement('span');
   segment.style.setProperty('--color', color);
   segment.style.flexGrow = String(pixels);
@@ -78,19 +92,23 @@ function updateVisibility() {
   $('visibility').textContent = percent(active, total);
   $('area').textContent = format(active) + ' of ' + format(total) + ' px';
   $('compare').textContent = detached
-    ? percent(before, total) + ' connected'
+    ? percent(before, total) + ' when connected'
     : percent(after, total) + ' without ' + label(target);
-  $('state').textContent = detached ? 'Unplugged' : 'Connected';
+  $('size-name').textContent = rect.width + ' × ' + rect.height + ' px';
+  const size = rect.width + 'x' + rect.height;
+  $('size').value = Array.from($('size').options).some(o => o.value === size) ? size : 'custom';
+  $('recover').disabled = current.monitors.every(dropped);
+  $('chart-value').textContent = percent(active, total) + ' visible';
   $('bar').replaceChildren();
   $('shares').replaceChildren();
   current.monitors.forEach((m, i) => {
     shareRow(label(m.id), dropped(m) ? 0 : pieces[i], ink[i]);
   });
   shareRow('Off screen', total - active, '#d6a780');
-  for (const id of coords) {
-    if (document.activeElement !== $(id)) $(id).value = rect[id];
-  }
-  probe.title = 'Drag the test window or use the arrow keys';
+  probe.title =
+    rect.width + ' × ' + rect.height + ' px. Drag to move. Use the bottom-right corner to resize.';
+  $('actual').textContent =
+    'Desktop position (' + rect.x + ', ' + rect.y + ') px · ' + percent(active, total) + ' visible';
   probe.setAttribute(
     'aria-label',
     'Test window at (' + rect.x + ', ' + rect.y + '). Move with arrow keys.'
@@ -131,7 +149,7 @@ function drawSweep() {
     <path d="${after}" fill="none" stroke="#8ac4ff" stroke-width="1.5" stroke-linejoin="round"/>
     <path d="M${pos},0V110" stroke="#b3d5fc" stroke-opacity=".5"/>
     <circle cx="${pos}" cy="${y}" r="4.3" stroke="#171b22" stroke-width="1.4" fill="#a3d5ff"/>`;
-  $('at').textContent = 'X ' + format(rect.x);
+  $('at').textContent = 'Left edge  ' + format(rect.x) + ' px';
   $('first').textContent = format(start);
   $('last').textContent = format(end);
   $('legend').textContent = 'Without ' + label(target);
@@ -160,9 +178,13 @@ function resize() {
   const bottom = Math.max(...monitors.map(m => m.y + m.height));
   const w = canvas.clientWidth,
     h = canvas.clientHeight;
-  const s = Math.min((w - 2) / (right - left), (h - 16) / (bottom - top));
+  const s = Math.min((w - 14) / (right - left), (h - 26) / (bottom - top));
   transform = { s, x: (w - s * (left + right)) / 2, y: (h - s * (top + bottom)) / 2 };
-  Array.from($('screens').children).forEach((el, i) => position(el, monitors[i], 2));
+  Array.from($('screens').children).forEach((el, i) => {
+    const m = monitors[i];
+    position(el, m, 3);
+    el.classList.toggle('tiny', s * m.width < 48 || s * m.height < 35);
+  });
   position(probe, rect);
   updateVisibility();
 }
@@ -192,6 +214,8 @@ function render() {
     screen.title = m.id + ' · ' + m.width + ' × ' + m.height + ' at (' + m.x + ', ' + m.y + ')';
     screen.setAttribute('aria-label', 'Use ' + label(m.id) + ' as the unplug target');
     screen.setAttribute('aria-pressed', selected);
+    screen.style.setProperty('--color', ink[i]);
+    screen.style.setProperty('--crop', (100 * i) / Math.max(1, current.monitors.length - 1) + '%');
     screen.innerHTML = '<span>' + (i + 1) + '</span>';
     screen.onclick = () => {
       selectDisplay(m.id);
@@ -203,8 +227,9 @@ function render() {
     row.className = 'monitor';
     row.setAttribute('aria-pressed', selected);
     row.title = 'Select ' + label(m.id) + ' as the unplug target';
+    row.style.setProperty('--color', ink[i]);
     row.innerHTML = `<span class="name"><span class="number">${i + 1}</span><b></b><small></small></span>
-      <span class="secondary">${m.width} × ${m.height}</span><span>${m.scale}%</span>`;
+      <span>${m.width} × ${m.height}</span><span>${m.scale}%</span><span class="radio"></span>`;
     row.querySelector('b').textContent = label(m.id);
     row.querySelector('small').textContent = dropped(m) ? 'Offline' : primary(m) ? 'Primary' : '';
     row.onclick = () => {
@@ -226,14 +251,17 @@ function move(x, y) {
 }
 probe.onpointerdown = e => {
   probe.setPointerCapture(e.pointerId);
-  drag = { x: e.clientX, y: e.clientY, start: { ...rect } };
+  drag = { x: e.clientX, y: e.clientY, start: { ...rect }, resizing: e.target.id === 'grip' };
 };
 probe.onpointermove = e => {
-  if (drag)
-    move(
-      drag.start.x + (e.clientX - drag.x) / transform.s,
-      drag.start.y + (e.clientY - drag.y) / transform.s
-    );
+  if (!drag) return;
+  const dx = Math.round((e.clientX - drag.x) / transform.s);
+  const dy = Math.round((e.clientY - drag.y) / transform.s);
+  if (!drag.resizing) return move(drag.start.x + dx, drag.start.y + dy);
+  rect.width = Math.min(8192, Math.max(160, drag.start.width + dx));
+  rect.height = Math.min(8192, Math.max(100, drag.start.height + dy));
+  position(probe, rect);
+  updateVisibility();
 };
 probe.onlostpointercapture = () => (drag = null);
 probe.onkeydown = e => {
@@ -247,18 +275,79 @@ $('scrub').oninput = e => {
   rect.x = Number(e.target.value);
   resize();
 };
-$('coords').onsubmit = e => e.preventDefault();
-coords.forEach(id => {
-  $(id).oninput = e => {
-    if (e.target.validity.valid) {
-      rect[id] = e.target.valueAsNumber;
-      resize();
-    }
-  };
-  $(id).onblur = () => {
-    $(id).value = rect[id];
-  };
-});
+$('chart-open').onclick = () => {
+  $('sweep').showModal();
+  $('scrub').focus();
+};
+$('chart-close').onclick = () => $('sweep').close();
+$('recover').onclick = () => {
+  // Prefer the display that already contains most of the window, then
+  // minimize travel when the window is entirely outside the desktop.
+  const candidates = current.monitors
+    .filter(m => !dropped(m))
+    .map(m => {
+      const width = Math.min(rect.width, m.width),
+        height = Math.min(rect.height, m.height);
+      const x = Math.max(m.x, Math.min(m.x + m.width - width, rect.x));
+      const y = Math.max(m.y, Math.min(m.y + m.height - height, rect.y));
+      return {
+        box: { x, y, width, height },
+        visible: area(m, rect.x),
+        distance: Math.hypot(x - rect.x, y - rect.y),
+        id: m.id,
+      };
+    });
+  const closest = candidates.sort((a, b) => b.visible - a.visible || a.distance - b.distance)[0];
+  if (!closest) return;
+  rect = closest.box;
+  resize();
+  notify('Window fitted to ' + label(closest.id) + '.');
+};
+
+function showBounds() {
+  $('origin').value = origin.id;
+  $('origin-label').textContent = $('origin').selectedOptions[0].textContent;
+  for (const key of ['x', 'y']) {
+    $(key).min = -65536 - origin[key];
+    $(key).max = 65536 - origin[key];
+  }
+  for (const key of coords) $(key).value = rect[key] - offset(key);
+}
+$('precision').onclick = () => {
+  saved = { ...rect };
+  showBounds();
+  $('bounds').showModal();
+  $('x').focus();
+};
+$('size').onchange = e => {
+  if (e.target.value === 'custom') {
+    $('precision').click();
+    $('width').focus();
+    return;
+  }
+  const [width, height] = e.target.value.split('x').map(Number);
+  Object.assign(rect, { width, height });
+  resize();
+};
+$('origin').onchange = e => {
+  origin = current.monitors.find(m => m.id === e.target.value);
+  showBounds();
+};
+$('coords').oninput = e => {
+  if (!coords.includes(e.target.id) || !coords.every(k => $(k).validity.valid)) return;
+  for (const k of coords) rect[k] = $(k).valueAsNumber + offset(k);
+  resize();
+};
+$('coords').onsubmit = e => {
+  e.preventDefault();
+  saved = null;
+  $('bounds').close();
+};
+$('cancel-bounds').onclick = () => $('bounds').close();
+$('bounds').onclose = () => {
+  if (saved) rect = saved;
+  resize();
+};
 $('target').onchange = e => selectDisplay(e.target.value);
 $('compare').onclick = () => {
   detached = !detached;
