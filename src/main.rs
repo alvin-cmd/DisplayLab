@@ -1,3 +1,7 @@
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+#[cfg(windows)]
+mod desktop;
 mod layout;
 #[cfg(windows)]
 mod native;
@@ -19,6 +23,15 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Open the native layout editor without changing your displays.
+    #[cfg(windows)]
+    Desktop {
+        #[arg(default_value = "studio")]
+        layout: String,
+        /// Start with a display disconnected in the simulation.
+        #[arg(long)]
+        unplug: Option<String>,
+    },
     /// Serve MCP over stdio. Read-only unless --live is set.
     #[cfg(windows)]
     Mcp {
@@ -113,9 +126,13 @@ fn main() -> Result<()> {
     native::init();
     #[cfg(windows)]
     if std::env::args_os().len() == 1 {
-        return preview::open();
+        return desktop::open(Layout::preset("studio")?, None).inspect_err(desktop::show_error);
     }
+    #[cfg(windows)]
+    desktop::attach_terminal();
     match Cli::parse().command {
+        #[cfg(windows)]
+        Command::Desktop { layout, unplug } => desktop::open(load(&layout)?, unplug.as_deref())?,
         #[cfg(windows)]
         Command::Mcp {
             live,

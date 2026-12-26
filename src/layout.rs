@@ -166,23 +166,27 @@ impl Window {
         u64::from(self.width) * u64::from(self.height)
     }
 
+    pub fn intersection(&self, m: &Monitor) -> u64 {
+        let (x, y) = (i64::from(self.x), i64::from(self.y));
+        let width = (x + i64::from(self.width)).min(i64::from(m.x) + i64::from(m.width))
+            - x.max(i64::from(m.x));
+        let height = (y + i64::from(self.height)).min(i64::from(m.y) + i64::from(m.height))
+            - y.max(i64::from(m.y));
+        width.max(0) as u64 * height.max(0) as u64
+    }
+
     // Extended layouts have disjoint rectangles. Windows may also report
     // mirrored targets with identical bounds, which count only once.
     pub fn coverage(&self, layout: &Layout, unplug: Option<&str>) -> Result<Coverage> {
         let total = self.area();
         ensure!(total > 0, "window has no area");
-        let (x, y) = (i64::from(self.x), i64::from(self.y));
-        let right = x + i64::from(self.width);
-        let bottom = y + i64::from(self.height);
         let mut before = 0;
         let mut after = 0;
         for (i, m) in layout.monitors.iter().enumerate() {
-            let width = right.min(i64::from(m.x) + i64::from(m.width)) - x.max(i64::from(m.x));
-            let height = bottom.min(i64::from(m.y) + i64::from(m.height)) - y.max(i64::from(m.y));
-            if width <= 0 || height <= 0 {
+            let pixels = self.intersection(m);
+            if pixels == 0 {
                 continue;
             }
-            let pixels = width as u64 * height as u64;
             let same_bounds =
                 |n: &Monitor| (m.x, m.y, m.width, m.height) == (n.x, n.y, n.width, n.height);
             if layout.monitors[..i].iter().any(same_bounds) {
