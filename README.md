@@ -8,24 +8,20 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.2/displaylab.exe">
-    <picture>
-      <source media="(max-width: 430px)" srcset="docs/links/windows.svg">
-      <img src="docs/links/download.svg" alt="Download for Windows x64" height="36">
-    </picture>
-  </a>
+  <a href="https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.2/displaylab.exe"><picture>
+    <source media="(max-width: 430px)" srcset="docs/links/windows.svg">
+    <img src="docs/links/download.svg" alt="Download for Windows x64" height="36">
+  </picture></a>
   <a href="https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.2/DisplayLab.html"><img src="docs/links/preview.svg" alt="Offline preview" height="36"></a>
   <a href="#connect-an-ai-agent"><img src="docs/links/mcp.svg" alt="MCP setup" height="36"></a>
   <a href="docs/live.md"><img src="docs/links/live.svg" alt="Live testing" height="36"></a>
 </p>
 
 <p align="center">
-  <a href="docs/images/studio.png">
-    <picture>
-      <source media="(max-width: 640px)" srcset="docs/images/mobile.png">
-      <img src="docs/images/studio.png" width="960" alt="DisplayLab showing a 1280 × 720 window split evenly between two monitors on a three-display Windows desktop.">
-    </picture>
-  </a>
+  <a href="docs/images/studio.png"><picture>
+    <source media="(max-width: 640px)" srcset="docs/images/mobile.png">
+    <img src="docs/images/studio.png" width="960" alt="DisplayLab showing a 1280 × 720 window split evenly between two monitors on a three-display Windows desktop.">
+  </picture></a>
 </p>
 
 > <img src="docs/labels/tip.svg" height="22" alt="Tip">
