@@ -1,6 +1,6 @@
 # Preview a multi-monitor layout
 
-Open the [offline preview](https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.2/DisplayLab.html) in a browser. Use the menu next to **DisplayLab** to choose a layout. The pencil opens the editor.
+Open **displaylab.exe** on Windows. Select **My displays** to load your desktop, or use the [offline HTML preview](https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.3/DisplayLab.html) for the sample layouts. Use the menu next to **DisplayLab** to choose a layout. The pencil opens the editor.
 
 | Layout | What it tests |
 | --- | --- |
@@ -39,7 +39,9 @@ Changing the reference display leaves the window in place. In **Studio desk**, t
 
 ## Import your Windows desktop
 
-Open PowerShell in the folder containing the Windows executable.
+In the desktop app, click **My displays**. To keep a copy for later, choose **Export JSON**. Layout files must be UTF-8 JSON, up to 64 KiB.
+
+To open a saved layout from PowerShell, run `.\displaylab.exe desktop desk.json`. To create a portable HTML preview, run the following commands.
 
 ```powershell
 .\displaylab.exe inspect --save desk.json

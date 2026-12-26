@@ -42,6 +42,8 @@ Select **Copy MCP call** in the preview to copy the `params` for an MCP `tools/c
 
 The result includes `"visible_percent": { "before": 100.0, "after": 50.0 }`. Move the window 640 pixels left to X = 1280 and try the same call. It now fits exactly on the center monitor. At X = 1281 a single column falls off screen, leaving 99.92% visible.
 
+For exact checks, compare `visible_pixels.after` with `visible_pixels.total`. The example leaves 460,800 of 921,600 pixels visible. Percentages round to two decimal places and can hide a one-pixel difference.
+
 ## Grant additional tools
 
 Pass flags when launching the server. Agents cannot select a new PID or grant themselves access through an MCP call.

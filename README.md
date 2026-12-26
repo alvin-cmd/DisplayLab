@@ -4,15 +4,15 @@
 
 <p align="center">
   <strong>Test how Windows apps handle monitor disconnects.</strong><br>
-  Preview a layout in your browser or test a real app with the Rust CLI and MCP server.
+  Simulate a disconnect in the native Windows app or reproduce it with the Rust CLI and MCP server.
 </p>
 
 <p align="center">
-  <a href="https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.2/displaylab.exe"><picture>
+  <a href="https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.3/displaylab.exe"><picture>
     <source media="(max-width: 430px)" srcset="docs/links/windows.svg">
     <img src="docs/links/download.svg" alt="Download for Windows x64" height="36">
   </picture></a>
-  <a href="https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.2/DisplayLab.html"><img src="docs/links/preview.svg" alt="Offline preview" height="36"></a>
+  <a href="https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.3/DisplayLab.html"><img src="docs/links/preview.svg" alt="Offline preview" height="36"></a>
   <a href="#connect-an-ai-agent"><img src="docs/links/mcp.svg" alt="MCP setup" height="36"></a>
   <a href="docs/live.md"><img src="docs/links/live.svg" alt="Live testing" height="36"></a>
 </p>
@@ -26,14 +26,18 @@
 
 > <img src="docs/labels/tip.svg" height="22" alt="Tip">
 >
-> **Try a disconnect.** Open the [offline preview](https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.2/DisplayLab.html) and select **Unplugged**. Half the test window disappears. Select **Fit to screen** to bring it back. The preview leaves your desktop unchanged.
+> **Try a disconnect.** Open **displaylab.exe** and select **Unplugged**. Half the test window disappears. Select **Fit to screen** to bring it back. The preview leaves your desktop unchanged.
 
 ## Get started
 
+Double-click [displaylab.exe](https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.3/displaylab.exe) on Windows x64. Choose **My displays** to load a snapshot of your own monitor layout. Drag the small window across a display boundary and choose which monitor to disconnect.
+
+This alpha is unsigned. Windows SmartScreen may show an unknown publisher warning. [Release notes and checksums](https://github.com/alvin-cmd/DisplayLab/releases/tag/v0.1.0-alpha.3) are available for each build.
+
 | To do this | Start here |
 | --- | --- |
-| Preview a multi-monitor layout | Open [DisplayLab.html](https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.2/DisplayLab.html) in a browser. No installation or driver required. |
-| Inspect your own displays | Download [displaylab.exe](https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.2/displaylab.exe) for Windows x64. Open PowerShell in the same folder and run `.\displaylab.exe inspect`. |
+| Share an offline browser preview | Open [DisplayLab.html](https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.3/DisplayLab.html) in a browser. No installation or driver required. |
+| Inspect your own displays | Download [displaylab.exe](https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.3/displaylab.exe) for Windows x64. Open PowerShell in the same folder and run `.\displaylab.exe inspect`. |
 | Give an agent a reproducible test | Position the test window, choose a display to disconnect, then select **Copy MCP call**. |
 | Test how a real app responds | Follow the [virtual display guide](docs/live.md) on a Windows test PC. |
 
@@ -75,4 +79,4 @@ cargo build --release --locked
 .\target\release\displaylab.exe
 ```
 
-The executable includes the [sample layouts](layouts) and offline preview. See the [release notes](https://github.com/alvin-cmd/DisplayLab/releases/tag/v0.1.0-alpha.2) for downloads and checksums.
+The executable includes the [sample layouts](layouts), native editor and optional HTML export. See the [release notes](https://github.com/alvin-cmd/DisplayLab/releases/tag/v0.1.0-alpha.3) for downloads and checksums.
