@@ -11,7 +11,7 @@ const primary = m => !m.x && !m.y;
 const coords = ['x', 'y', 'width', 'height'];
 // Changing the reference display translates the corner, never the dimensions.
 const offset = key => (key === 'x' || key === 'y' ? origin[key] : 0);
-const ink = ['#70dbc6', '#84c5ff', '#b6a1ff', '#ffc069', '#c687b8', '#95d5cb', '#c1cc95', '#d49aa0'];
+const ink = ['#b2b2b2', '#eeeeee', '#888888', '#cdcdcd', '#a2a2a2', '#dadada', '#969696', '#c2c2c2'];
 let origin, saved;
 let current, target, detached, rect, transform, drag, toast;
 
@@ -104,7 +104,7 @@ function updateVisibility() {
   current.monitors.forEach((m, i) => {
     shareRow(label(m.id), dropped(m) ? 0 : pieces[i], ink[i]);
   });
-  shareRow('Off screen', total - active, '#d6a780');
+  shareRow('Off screen', total - active, '#e49a43');
   probe.title =
     rect.width + ' × ' + rect.height + ' px. Drag to move. Use the bottom-right corner to resize.';
   $('actual').textContent =
@@ -140,15 +140,12 @@ function drawSweep() {
   const pos = px(rect.x),
     y = py(rect.x, detached ? target : null);
   $('graph').innerHTML = `
-    <defs><linearGradient id="filled" x2="0" y2="100%">
-      <stop stop-color="#7bbaff" stop-opacity=".18"/><stop offset="1" stop-color="#7bbaff" stop-opacity="0"/>
-    </linearGradient></defs>
-    <path d="M0 4H400M0 56H400M0 108H400" stroke="#343c48" stroke-dasharray="3 4"/>
-    <path d="${after} V108 H0Z" fill="url(#filled)"/>
-    <path d="${before}" fill="none" stroke="#a2afbf" stroke-width="1.2" stroke-dasharray="4 4"/>
-    <path d="${after}" fill="none" stroke="#8ac4ff" stroke-width="1.5" stroke-linejoin="round"/>
-    <path d="M${pos},0V110" stroke="#b3d5fc" stroke-opacity=".5"/>
-    <circle cx="${pos}" cy="${y}" r="4.3" stroke="#171b22" stroke-width="1.4" fill="#a3d5ff"/>`;
+    <path d="M0 4H400M0 56H400M0 108H400" stroke="#414141" stroke-dasharray="3 4"/>
+    <path d="${after} V108 H0Z" fill="#ffffff0e"/>
+    <path d="${before}" fill="none" stroke="#959595" stroke-width="1.2" stroke-dasharray="4 4"/>
+    <path d="${after}" fill="none" stroke="#e0e0e0" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M${pos},0V110" stroke="#ebebeb" stroke-opacity=".5"/>
+    <circle cx="${pos}" cy="${y}" r="4.3" stroke="#181818" stroke-width="1.4" fill="#fff"/>`;
   $('at').textContent = 'Left edge  ' + format(rect.x) + ' px';
   $('first').textContent = format(start);
   $('last').textContent = format(end);
@@ -214,7 +211,6 @@ function render() {
     screen.title = m.id + ' · ' + m.width + ' × ' + m.height + ' at (' + m.x + ', ' + m.y + ')';
     screen.setAttribute('aria-label', 'Use ' + label(m.id) + ' as the unplug target');
     screen.setAttribute('aria-pressed', selected);
-    screen.style.setProperty('--color', ink[i]);
     screen.style.setProperty('--crop', (100 * i) / Math.max(1, current.monitors.length - 1) + '%');
     screen.innerHTML = '<span>' + (i + 1) + '</span>';
     screen.onclick = () => {
@@ -227,7 +223,6 @@ function render() {
     row.className = 'monitor';
     row.setAttribute('aria-pressed', selected);
     row.title = 'Select ' + label(m.id) + ' as the unplug target';
-    row.style.setProperty('--color', ink[i]);
     row.innerHTML = `<span class="name"><span class="number">${i + 1}</span><b></b><small></small></span>
       <span>${m.width} × ${m.height}</span><span>${m.scale}%</span><span class="radio"></span>`;
     row.querySelector('b').textContent = label(m.id);
