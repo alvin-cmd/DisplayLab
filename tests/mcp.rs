@@ -132,6 +132,43 @@ fn replay_studio_disconnect_and_check_the_last_visible_column() {
 }
 
 #[test]
+fn a_single_visible_pixel_survives_percentage_rounding() {
+    let mut client = Client::new(&[]);
+    let reply = client.call(
+        "preview_layout",
+        json!({
+            "preset":"studio", "unplug":"right",
+            "window":{"x":6399,"y":1439,"width":8192,"height":8192}
+        }),
+    );
+    assert_eq!(
+        reply["result"]["structuredContent"]["visible_pixels"],
+        json!({"before":1,"after":0,"total":67108864})
+    );
+}
+
+#[test]
+fn malformed_previews_leave_the_server_ready_for_the_next_call() {
+    let mut client = Client::new(&[]);
+    let layout: Value = serde_json::from_str(include_str!("../layouts/dock.json")).unwrap();
+    for args in [
+        json!({"preset": "studio", "layout": layout}),
+        json!({"preset": "missing"}),
+        json!({"window": {"x": 0, "y": 0, "width": 0, "height": 720}}),
+        json!({"window": {"x": 0, "y": 0, "width": 1, "height": -1}}),
+        json!({"preset": "dock", "unexpected": true}),
+    ] {
+        let reply = client.call("preview_layout", args.clone());
+        assert!(
+            reply.get("error").is_some() || reply["result"]["isError"] == true,
+            "accepted {args}: {reply}"
+        );
+    }
+    let ok = client.call("preview_layout", json!({"preset":"dock"}));
+    assert_eq!(ok["result"]["structuredContent"]["layout"], layout, "{ok}");
+}
+
+#[test]
 fn live_mode_still_requires_a_target_for_screenshots() {
     let mut client = Client::new(&["--live"]);
     let names = client.names();

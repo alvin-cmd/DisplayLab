@@ -13,7 +13,7 @@ use rmcp::{
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, mpsc};
 use std::time::{Duration, Instant};
 
 #[derive(Deserialize, JsonSchema)]
@@ -67,7 +67,7 @@ struct Server {
     tool_router: ToolRouter<Self>,
     active: Arc<Mutex<Option<Active>>>,
     target: Option<Arc<Target>>,
-    live: bool,
+    expiry: Option<mpsc::Sender<Instant>>,
     primary: bool,
     ttl: Duration,
 }
@@ -101,15 +101,16 @@ impl Server {
     }
 
     fn start(&self, layout: Layout) -> Result<Value> {
-        ensure!(
-            self.live,
-            "start the server with --live to change the desktop"
-        );
+        let expiry = self
+            .expiry
+            .as_ref()
+            .context("start the server with --live to change the desktop")?;
         let mut active = self.lock()?;
         ensure!(active.is_none(), "end the current session first");
         let session = Session::start(&layout, self.primary)?;
         let desktop = session.desktop()?;
         let deadline = Instant::now() + self.ttl;
+        expiry.send(deadline).context("session watchdog stopped")?;
         *active = Some(Active { session, deadline });
         Ok(json!({"desktop":desktop,"expires_in_seconds":self.ttl.as_secs()}))
     }
@@ -148,7 +149,7 @@ impl Server {
             Ok(json!({
                 "desktop": layout,
                 "driver_detected": native::available()?,
-                "live_enabled": self.live,
+                "live_enabled": self.expiry.is_some(),
                 "virtual_primary": self.primary,
                 "window": window,
                 "expires_in_seconds": remaining
@@ -169,7 +170,7 @@ impl Server {
         CallToolResult::structured(Value::Object(layouts))
     }
 
-    /// Check geometry offline. Optionally estimate window visibility before and after unplugging one screen, assuming Windows does not move the window.
+    /// Check geometry offline. Return exact pixel counts and rounded percentages before and after unplugging one screen, assuming the window stays in place.
     #[tool]
     fn preview_layout(&self, Parameters(input): Parameters<Preview>) -> CallToolResult {
         respond((|| {
@@ -179,10 +180,12 @@ impl Server {
             }
             let mut out = json!({"layout": layout, "unplug": input.unplug, "mode": "preview"});
             if let Some(w) = input.window {
+                let coverage = w.coverage(&layout, input.unplug.as_deref())?;
                 out["visible_percent"] = json!({
-                    "before": w.visible_percent(&layout, None)?,
-                    "after": w.visible_percent(&layout, input.unplug.as_deref())?
+                    "before": coverage.percent(coverage.before),
+                    "after": coverage.percent(coverage.after)
                 });
+                out["visible_pixels"] = json!(coverage);
             }
             Ok(out)
         })())
@@ -245,6 +248,30 @@ impl ServerHandler for Server {
     }
 }
 
+// Keep cleanup independent of potentially blocked Win32 calls on the async
+// workers. Deadlines increase because every session uses the same timeout.
+fn watchdog(active: &Arc<Mutex<Option<Active>>>) -> Result<mpsc::Sender<Instant>> {
+    let weak = Arc::downgrade(active);
+    let (tx, deadlines) = mpsc::channel::<Instant>();
+    std::thread::Builder::new()
+        .name("session-expiry".into())
+        .spawn(move || {
+            for deadline in deadlines {
+                std::thread::sleep(deadline.saturating_duration_since(Instant::now()));
+                let Some(active) = weak.upgrade() else { break };
+                let Ok(mut guard) = active.lock() else { break };
+                // A manual close may already have replaced this session.
+                if guard.as_ref().is_some_and(|s| s.deadline == deadline)
+                    && let Some(mut run) = guard.take()
+                    && let Err(e) = run.session.close()
+                {
+                    eprintln!("Restoring desktop after timeout: {e:#}");
+                }
+            }
+        })?;
+    Ok(tx)
+}
+
 #[tokio::main(worker_threads = 2)]
 pub async fn serve(live: bool, primary: bool, seconds: u64, pid: Option<u32>) -> Result<()> {
     let mut router = Server::tool_router();
@@ -259,31 +286,16 @@ pub async fn serve(live: bool, primary: bool, seconds: u64, pid: Option<u32>) ->
     if pid.is_none() || !live {
         router.remove_route("move_window");
     }
+    let active = Arc::default();
+    let expiry = live.then(|| watchdog(&active)).transpose()?;
     let server = Server {
         tool_router: router,
-        active: Arc::default(),
-        live,
+        active,
+        expiry,
         primary,
         ttl: Duration::from_secs(seconds),
         target: pid.map(Target::open).transpose()?.map(Arc::new),
     };
-    let weak = Arc::downgrade(&server.active);
-    // Expiration doesn't depend on a cooperative client or more tool calls.
-    std::thread::Builder::new()
-        .name("session-expiry".into())
-        .spawn(move || {
-            while let Some(active) = weak.upgrade() {
-                if let Ok(mut guard) = active.lock()
-                    && guard.as_ref().is_some_and(|s| Instant::now() >= s.deadline)
-                    && let Some(mut run) = guard.take()
-                    && let Err(e) = run.session.close()
-                {
-                    eprintln!("Restoring desktop after timeout: {e:#}");
-                }
-                drop(active);
-                std::thread::sleep(Duration::from_millis(250));
-            }
-        })?;
     let interrupt = Arc::new(tokio::sync::Notify::new());
     let signal = interrupt.clone();
     ctrlc::set_handler(move || signal.notify_one())?;

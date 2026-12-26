@@ -90,7 +90,17 @@ enum Command {
 fn load(name: &str) -> Result<Layout> {
     let path = Path::new(name);
     let layout = if path.is_file() || name.ends_with(".json") {
-        serde_json::from_slice(&std::fs::read(path).with_context(|| format!("reading {name}"))?)?
+        use std::io::Read;
+        // Match the browser's import limit, even if a file grows as we read it.
+        const LIMIT: usize = 64 * 1024;
+        let mut bytes = Vec::new();
+        std::fs::File::open(path)
+            .with_context(|| format!("opening {name}"))?
+            .take(LIMIT as u64 + 1)
+            .read_to_end(&mut bytes)
+            .with_context(|| format!("reading {name}"))?;
+        anyhow::ensure!(bytes.len() <= LIMIT, "layout exceeds 64 KiB");
+        serde_json::from_slice(bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes))?
     } else {
         Layout::preset(name)?
     };

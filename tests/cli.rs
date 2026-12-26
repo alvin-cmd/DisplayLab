@@ -1,4 +1,3 @@
-#[cfg(windows)]
 use std::fs;
 use std::process::Command;
 
@@ -15,6 +14,23 @@ fn reads_a_layout_from_disk() {
     assert!(output.status.success(), "{output:?}");
     let layout: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(layout["monitors"][0]["id"], "laptop");
+}
+
+#[test]
+fn accepts_a_utf8_bom_and_enforces_the_browser_import_limit() {
+    let path = std::env::temp_dir().join(format!("displaylab-limit-{}.json", std::process::id()));
+    let mut bytes = b"\xef\xbb\xbf".to_vec();
+    bytes.extend_from_slice(include_bytes!("../layouts/dock.json"));
+    bytes.resize(64 * 1024, b' ');
+    fs::write(&path, &bytes).unwrap();
+    let valid = cli().arg("preview").arg(&path).output().unwrap();
+    bytes.push(b' ');
+    fs::write(&path, bytes).unwrap();
+    let oversized = cli().arg("preview").arg(&path).output().unwrap();
+    fs::remove_file(path).unwrap();
+    assert!(valid.status.success(), "{valid:?}");
+    assert!(!oversized.status.success());
+    assert!(String::from_utf8_lossy(&oversized.stderr).contains("64 KiB"));
 }
 
 #[cfg(windows)]
@@ -93,6 +109,7 @@ fn probe_captures_an_offscreen_window_in_another_process() {
     assert!(bytes.starts_with(b"\x89PNG"));
     let report: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(report["pid"], pid);
+    assert_eq!(report["visible_pixels"], 0);
     assert_eq!(
         report["window"]["width"],
         u32::from_be_bytes(bytes[16..20].try_into().unwrap())

@@ -148,31 +148,56 @@ pub struct Window {
     pub height: u32,
 }
 
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct Coverage {
+    pub before: u64,
+    pub after: u64,
+    pub total: u64,
+}
+
+impl Coverage {
+    pub fn percent(&self, pixels: u64) -> f64 {
+        (10000.0 * pixels as f64 / self.total as f64).round() / 100.0
+    }
+}
+
 impl Window {
     pub fn area(&self) -> u64 {
         u64::from(self.width) * u64::from(self.height)
     }
 
-    // Measure against the union of display rectangles, not their bounding
-    // box. A window in the gap above a shorter screen can be 100% invisible.
-    pub fn visible_percent(&self, layout: &Layout, unplug: Option<&str>) -> Result<f64> {
-        ensure!(self.area() > 0, "window has no area");
+    // Extended layouts have disjoint rectangles. Windows may also report
+    // mirrored targets with identical bounds, which count only once.
+    pub fn coverage(&self, layout: &Layout, unplug: Option<&str>) -> Result<Coverage> {
+        let total = self.area();
+        ensure!(total > 0, "window has no area");
         let (x, y) = (i64::from(self.x), i64::from(self.y));
         let right = x + i64::from(self.width);
         let bottom = y + i64::from(self.height);
-        let mut visible = 0;
-        for m in &layout.monitors {
-            if Some(m.id.as_str()) == unplug {
+        let mut before = 0;
+        let mut after = 0;
+        for (i, m) in layout.monitors.iter().enumerate() {
+            let width = right.min(i64::from(m.x) + i64::from(m.width)) - x.max(i64::from(m.x));
+            let height = bottom.min(i64::from(m.y) + i64::from(m.height)) - y.max(i64::from(m.y));
+            if width <= 0 || height <= 0 {
                 continue;
             }
-            let w = right.min(m.right() as i64) - x.max(i64::from(m.x));
-            let h = bottom.min(m.bottom() as i64) - y.max(i64::from(m.y));
-            visible += w.max(0) * h.max(0);
+            let pixels = width as u64 * height as u64;
+            let same_bounds =
+                |n: &Monitor| (m.x, m.y, m.width, m.height) == (n.x, n.y, n.width, n.height);
+            if layout.monitors[..i].iter().any(same_bounds) {
+                continue;
+            }
+            before += pixels;
+            if unplug != Some(m.id.as_str()) || layout.monitors[i + 1..].iter().any(same_bounds) {
+                after += pixels;
+            }
         }
-        Ok((10000.0 * visible as f64 / self.area() as f64)
-            .round()
-            .min(10000.0)
-            / 100.0)
+        Ok(Coverage {
+            before,
+            after,
+            total,
+        })
     }
 }
 
@@ -189,14 +214,55 @@ mod tests {
             width: 800,
             height: 600,
         };
-        assert_eq!(w.visible_percent(&desktop, None).unwrap(), 100.0);
-        assert_eq!(w.visible_percent(&desktop, Some("left")).unwrap(), 75.0);
+        let c = w.coverage(&desktop, Some("left")).unwrap();
+        assert_eq!(c.percent(c.before), 100.0);
+        assert_eq!(c.percent(c.after), 75.0);
         let gap = Window {
             x: -900,
             y: -500,
             ..w
         };
-        assert_eq!(gap.visible_percent(&desktop, None).unwrap(), 0.0);
+        assert_eq!(gap.coverage(&desktop, None).unwrap().before, 0);
+    }
+
+    #[test]
+    fn mirrors_count_once_even_when_one_copy_disappears() {
+        let mut layout = Layout::preset("dock").unwrap();
+        let mut copy = layout.monitors[1].clone();
+        copy.id = "clone".into();
+        layout.monitors.push(copy);
+        let window = Window {
+            x: -50,
+            y: 0,
+            width: 100,
+            height: 20,
+        };
+        assert_eq!(
+            window.coverage(&layout, Some("dock")).unwrap(),
+            Coverage {
+                before: 1000,
+                after: 1000,
+                total: 2000
+            }
+        );
+    }
+
+    #[test]
+    fn extreme_coordinates_do_not_wrap() {
+        let layout = Layout::preset("studio").unwrap();
+        let mut window = Window {
+            x: i32::MAX,
+            y: i32::MIN,
+            width: u32::MAX,
+            height: u32::MAX,
+        };
+        assert_eq!(window.coverage(&layout, None).unwrap().before, 0);
+        window.x = i32::MIN;
+        let c = window.coverage(&layout, Some("right")).unwrap();
+        assert_eq!(c.total, u64::from(u32::MAX).pow(2));
+        assert_eq!(c.before - c.after, 3840 * 2160);
+        window.height = 0;
+        assert!(window.coverage(&layout, None).is_err());
     }
 
     #[test]

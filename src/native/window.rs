@@ -28,6 +28,7 @@ pub struct Observation {
     pub window: Window,
     pub dpi: u32,
     pub visible_percent: f64,
+    pub visible_pixels: u64,
 }
 
 impl Target {
@@ -62,12 +63,13 @@ impl Target {
     pub fn observe(&self, layout: &Layout) -> Result<Observation> {
         let (hwnd, window) = self.find()?;
         let dpi = unsafe { GetDpiForWindow(hwnd) };
-        let visible_percent = window.visible_percent(layout, None)?;
+        let coverage = window.coverage(layout, None)?;
         Ok(Observation {
             pid: self.pid,
             window,
             dpi,
-            visible_percent,
+            visible_percent: coverage.percent(coverage.before),
+            visible_pixels: coverage.before,
         })
     }
 
@@ -214,6 +216,7 @@ fn capture(hwnd: HWND, width: u32, height: u32) -> Result<Vec<u8>> {
     let mut encoder = png::Encoder::new(&mut out, width, height);
     encoder.set_color(png::ColorType::Rgb);
     encoder.set_depth(png::BitDepth::Eight);
+    encoder.set_compression(png::Compression::Fast);
     encoder.write_header()?.write_image_data(&rgb)?;
     Ok(out)
 }
