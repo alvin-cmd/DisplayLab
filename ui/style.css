@@ -405,6 +405,9 @@ input:focus-visible,
     transparent 79%
   );
 }
+.share[hidden] {
+  display: none;
+}
 .monitor,
 .share {
   display: grid;

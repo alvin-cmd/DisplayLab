@@ -15,15 +15,25 @@ pub fn page(layout: &Layout, unplug: Option<&str>) -> Result<String> {
     let data = json!({"initial":layout,"unplug":unplug,"presets":presets});
     // A user-supplied layout name must never close the script element.
     let safe = data.to_string().replace('<', r"\u003c");
-    Ok(include_str!("../ui/preview.html")
+    // Keep the large image out of the template passes. The layout is inserted
+    // last so even names containing placeholders remain literal user data.
+    let template = include_str!("../ui/preview.html")
         .replace("/*STYLE*/", include_str!("../ui/style.css"))
-        .replace(
-            "/*WALLPAPER*/",
-            &STANDARD.encode(include_bytes!("../ui/dusk.webp")),
-        )
         .replace("<!--ICON-->", include_str!("../ui/icon.svg"))
-        .replace("/*SCRIPT*/", include_str!("../ui/preview.js"))
-        .replace("/*DATA*/", &safe))
+        .replace("/*SCRIPT*/", include_str!("../ui/preview.js"));
+    let (head, rest) = template
+        .split_once("/*WALLPAPER*/")
+        .expect("wallpaper slot");
+    let (body, footer) = rest.split_once("/*DATA*/").expect("layout slot");
+    let wallpaper = include_bytes!("../ui/dusk.webp");
+    let mut html =
+        String::with_capacity(template.len() + wallpaper.len().div_ceil(3) * 4 + safe.len());
+    html.push_str(head);
+    STANDARD.encode_string(wallpaper, &mut html);
+    html.push_str(body);
+    html.push_str(&safe);
+    html.push_str(footer);
+    Ok(html)
 }
 
 #[cfg(windows)]
@@ -65,4 +75,13 @@ fn treats_layout_names_as_data() {
     let html = page(&l, None).unwrap();
     assert!(!html.contains(&l.name));
     assert_eq!(html.matches("</script>").count(), 2);
+}
+
+#[test]
+fn layout_name_cannot_expand_template_markers() {
+    let mut layout = Layout::preset("dock").unwrap();
+    layout.name = "/*WALLPAPER*/ /*SCRIPT*/ /*DATA*/".into();
+    let html = page(&layout, Some("dock")).unwrap();
+    assert!(html.contains(&layout.name));
+    assert_eq!(html.matches("data:image/webp;base64,").count(), 1);
 }

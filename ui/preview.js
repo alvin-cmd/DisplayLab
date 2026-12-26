@@ -4,8 +4,14 @@ const choices = [initial, ...presets.filter(l => JSON.stringify(l) !== JSON.stri
 const canvas = $('canvas');
 const probe = $('probe');
 const label = id => id[0].toUpperCase() + id.slice(1).replaceAll('-', ' ');
-const format = n => n.toLocaleString('en-US');
-const percent = (pixels, total) => Math.round((pixels * 10000) / total) / 100 + '%';
+const format = new Intl.NumberFormat('en-US').format;
+const presetsBySize = new Set(Array.from($('size').options, option => option.value));
+const percent = (pixels, total) => {
+  const basisPoints = Math.round((pixels * 10000) / total);
+  if (pixels > 0 && basisPoints === 0) return '<0.01%';
+  if (pixels < total && basisPoints === 10000) return '>99.99%';
+  return basisPoints / 100 + '%';
+};
 const dropped = m => detached && m.id === target;
 const primary = m => !m.x && !m.y;
 const coords = ['x', 'y', 'width', 'height'];
@@ -13,6 +19,7 @@ const coords = ['x', 'y', 'width', 'height'];
 const offset = key => (key === 'x' || key === 'y' ? origin[key] : 0);
 const ink = ['#b2b2b2', '#eeeeee', '#888888', '#cdcdcd', '#a2a2a2', '#dadada', '#969696', '#c2c2c2'];
 let origin, saved;
+let shares, lastSize, frame;
 let current, target, detached, rect, transform, drag, toast;
 
 function activate(index, remove) {
@@ -26,6 +33,7 @@ function activate(index, remove) {
   $('origin').replaceChildren(
     ...current.monitors.map(m => new Option(label(m.id) + (primary(m) ? ' (primary)' : ''), m.id))
   );
+  prepareShares();
   centerProbe();
   render();
 }
@@ -66,54 +74,84 @@ function area(m, x) {
   return Math.max(0, w) * Math.max(0, h);
 }
 
-function shareRow(name, pixels, color) {
-  if (!pixels) return;
+function shareRow(name, color) {
   const row = document.createElement('div');
   row.className = 'share';
   row.style.setProperty('--color', color);
   row.innerHTML =
     '<span class="name"><span class="dot"></span><b></b></span><span class="secondary"></span><span></span>';
   row.querySelector('b').textContent = name;
-  row.children[1].textContent = format(pixels) + ' px';
-  row.children[2].textContent = percent(pixels, rect.width * rect.height);
   $('shares').append(row);
   const segment = document.createElement('span');
   segment.style.setProperty('--color', color);
-  segment.style.flexGrow = String(pixels);
   $('bar').append(segment);
+
+  let lastPixels, lastTotal;
+  return (pixels, total) => {
+    if (pixels === lastPixels && (!pixels || total === lastTotal)) return;
+    if (pixels !== lastPixels) {
+      row.hidden = segment.hidden = !pixels;
+      if (pixels) {
+        row.children[1].textContent = format(pixels) + ' px';
+        segment.style.flexGrow = String(pixels);
+      }
+    }
+    if (pixels) row.children[2].textContent = percent(pixels, total);
+    lastPixels = pixels;
+    lastTotal = total;
+  };
+}
+
+function prepareShares() {
+  $('bar').replaceChildren();
+  $('shares').replaceChildren();
+  shares = current.monitors.map((m, i) => shareRow(label(m.id), ink[i]));
+  shares.push(shareRow('Off screen', '#e49a43'));
+}
+
+function setText(id, value) {
+  const el = $(id);
+  if (el.textContent !== value) el.textContent = value;
 }
 
 function updateVisibility() {
   const total = rect.width * rect.height;
-  const pieces = current.monitors.map(m => area(m, rect.x));
-  const before = pieces.reduce((sum, n) => sum + n, 0);
-  const after = before - pieces[current.monitors.findIndex(m => m.id === target)];
-  const active = detached ? after : before;
-  $('visibility').textContent = percent(active, total);
-  $('area').textContent = format(active) + ' of ' + format(total) + ' px';
-  $('compare').textContent = detached
-    ? percent(before, total) + ' when connected'
-    : percent(after, total) + ' without ' + label(target);
-  $('size-name').textContent = rect.width + ' × ' + rect.height + ' px';
-  const size = rect.width + 'x' + rect.height;
-  $('size').value = Array.from($('size').options).some(o => o.value === size) ? size : 'custom';
-  $('recover').disabled = current.monitors.every(dropped);
-  $('chart-value').textContent = percent(active, total) + ' visible';
-  $('bar').replaceChildren();
-  $('shares').replaceChildren();
+  let before = 0,
+    lost = 0;
   current.monitors.forEach((m, i) => {
-    shareRow(label(m.id), dropped(m) ? 0 : pieces[i], ink[i]);
+    const pixels = area(m, rect.x);
+    before += pixels;
+    if (m.id === target) lost = pixels;
+    shares[i](dropped(m) ? 0 : pixels, total);
   });
-  shareRow('Off screen', total - active, '#e49a43');
-  probe.title =
-    rect.width + ' × ' + rect.height + ' px. Drag to move. Use the bottom-right corner to resize.';
-  $('actual').textContent =
-    'Desktop position (' + rect.x + ', ' + rect.y + ') px · ' + percent(active, total) + ' visible';
+  const active = detached ? before - lost : before;
+  shares.at(-1)(total - active, total);
+  const visible = percent(active, total);
+  setText('visibility', visible);
+  setText('area', format(active) + ' of ' + format(total) + ' px');
+  setText(
+    'compare',
+    detached
+      ? percent(before, total) + ' when connected'
+      : percent(before - lost, total) + ' without ' + label(target)
+  );
+  const size = rect.width + 'x' + rect.height;
+  if (lastSize !== size) {
+    lastSize = size;
+    const dimensions = rect.width + ' × ' + rect.height + ' px';
+    $('size-name').textContent = dimensions;
+    probe.title = dimensions + '. Drag to move. Use the bottom-right corner to resize.';
+    $('size').value = presetsBySize.has(size) ? size : '';
+  }
+  if ($('bounds').open) {
+    $('actual').textContent =
+      'Desktop position (' + rect.x + ', ' + rect.y + ') px · ' + visible + ' visible';
+  }
   probe.setAttribute(
     'aria-label',
     'Test window at (' + rect.x + ', ' + rect.y + '). Move with arrow keys.'
   );
-  drawSweep();
+  if ($('sweep').open) updateMarker(active, total, visible);
 }
 
 // As X varies, the visible area changes linearly between edge crossings.
@@ -137,16 +175,13 @@ function drawSweep() {
   const path = skip => 'M' + xs.map(x => px(x) + ',' + py(x, skip)).join(' L');
   const before = path(null),
     after = path(target);
-  const pos = px(rect.x),
-    y = py(rect.x, detached ? target : null);
   $('graph').innerHTML = `
     <path d="M0 4H400M0 56H400M0 108H400" stroke="#414141" stroke-dasharray="3 4"/>
     <path d="${after} V108 H0Z" fill="#ffffff0e"/>
     <path d="${before}" fill="none" stroke="#959595" stroke-width="1.2" stroke-dasharray="4 4"/>
     <path d="${after}" fill="none" stroke="#e0e0e0" stroke-width="1.5" stroke-linejoin="round"/>
-    <path d="M${pos},0V110" stroke="#ebebeb" stroke-opacity=".5"/>
-    <circle cx="${pos}" cy="${y}" r="4.3" stroke="#181818" stroke-width="1.4" fill="#fff"/>`;
-  $('at').textContent = 'Left edge  ' + format(rect.x) + ' px';
+    <g id="cursor"><path d="M0,0V110" stroke="#ebebeb" stroke-opacity=".5"/>
+      <circle id="point" r="4.3" stroke="#181818" stroke-width="1.4" fill="#fff"/></g>`;
   $('first').textContent = format(start);
   $('last').textContent = format(end);
   $('legend').textContent = 'Without ' + label(target);
@@ -154,7 +189,17 @@ function drawSweep() {
   scrub.min = start;
   scrub.max = end;
   scrub.value = rect.x;
-  scrub.setAttribute('aria-valuetext', 'X ' + rect.x + ', ' + $('visibility').textContent + ' visible');
+}
+
+// A sweep changes X only. The profile and axis limits stay fixed until the dialog closes.
+function updateMarker(active, total, visible) {
+  const scrub = $('scrub');
+  const pos = (400 * (rect.x - Number(scrub.min))) / (Number(scrub.max) - Number(scrub.min));
+  $('cursor').setAttribute('transform', 'translate(' + pos + ' 0)');
+  $('point').setAttribute('cy', 108 - (104 * active) / total);
+  $('at').textContent = 'Left edge  ' + format(rect.x) + ' px';
+  setText('chart-value', visible + ' visible');
+  scrub.setAttribute('aria-valuetext', 'X ' + rect.x + ', ' + visible + ' visible');
 }
 
 function position(el, bounds, margin = 0) {
@@ -176,12 +221,16 @@ function resize() {
   const w = canvas.clientWidth,
     h = canvas.clientHeight;
   const s = Math.min((w - 14) / (right - left), (h - 26) / (bottom - top));
-  transform = { s, x: (w - s * (left + right)) / 2, y: (h - s * (top + bottom)) / 2 };
+  transform = { w, h, s, x: (w - s * (left + right)) / 2, y: (h - s * (top + bottom)) / 2 };
   Array.from($('screens').children).forEach((el, i) => {
     const m = monitors[i];
     position(el, m, 3);
     el.classList.toggle('tiny', s * m.width < 48 || s * m.height < 35);
   });
+  updateWindow();
+}
+
+function updateWindow() {
   position(probe, rect);
   updateVisibility();
 }
@@ -199,6 +248,7 @@ function render() {
   $('target').value = target;
   const count = current.monitors.length - Number(detached);
   $('count').textContent = count + ' connected';
+  $('recover').disabled = count === 0;
   $('screens').replaceChildren();
   $('monitors').replaceChildren();
   current.monitors.forEach((m, i) => {
@@ -239,26 +289,47 @@ function render() {
 function move(x, y) {
   const t = transform;
   const clamp = (n, min, max) => Math.round(Math.max(min, Math.min(max, n)));
-  rect.x = clamp(x, -t.x / t.s - rect.width * 0.8, (canvas.clientWidth - t.x) / t.s - rect.width * 0.2);
-  rect.y = clamp(y, -t.y / t.s - rect.height * 0.8, (canvas.clientHeight - t.y) / t.s - rect.height * 0.2);
-  position(probe, rect);
-  updateVisibility();
+  const left = clamp(x, -t.x / t.s - rect.width * 0.8, (t.w - t.x) / t.s - rect.width * 0.2);
+  const top = clamp(y, -t.y / t.s - rect.height * 0.8, (t.h - t.y) / t.s - rect.height * 0.2);
+  if (rect.x === left && rect.y === top) return;
+  rect.x = left;
+  rect.y = top;
+  updateWindow();
+}
+
+function applyDrag() {
+  frame = null;
+  const { start, dx, dy, resizing } = drag;
+  if (!resizing) return move(start.x + dx, start.y + dy);
+  rect.width = Math.min(8192, Math.max(Math.min(start.width, 160), start.width + dx));
+  rect.height = Math.min(8192, Math.max(Math.min(start.height, 100), start.height + dy));
+  updateWindow();
 }
 probe.onpointerdown = e => {
+  if (drag || e.button !== 0) return;
   probe.setPointerCapture(e.pointerId);
-  drag = { x: e.clientX, y: e.clientY, start: { ...rect }, resizing: e.target.id === 'grip' };
+  drag = {
+    id: e.pointerId,
+    x: e.clientX,
+    y: e.clientY,
+    start: { ...rect },
+    resizing: e.target.id === 'grip',
+  };
 };
 probe.onpointermove = e => {
-  if (!drag) return;
-  const dx = Math.round((e.clientX - drag.x) / transform.s);
-  const dy = Math.round((e.clientY - drag.y) / transform.s);
-  if (!drag.resizing) return move(drag.start.x + dx, drag.start.y + dy);
-  rect.width = Math.min(8192, Math.max(160, drag.start.width + dx));
-  rect.height = Math.min(8192, Math.max(100, drag.start.height + dy));
-  position(probe, rect);
-  updateVisibility();
+  if (e.pointerId !== drag?.id) return;
+  drag.dx = Math.round((e.clientX - drag.x) / transform.s);
+  drag.dy = Math.round((e.clientY - drag.y) / transform.s);
+  if (frame == null) frame = requestAnimationFrame(applyDrag);
 };
-probe.onlostpointercapture = () => (drag = null);
+probe.onlostpointercapture = e => {
+  if (e.pointerId !== drag?.id) return;
+  if (frame != null) {
+    cancelAnimationFrame(frame);
+    applyDrag();
+  }
+  drag = null;
+};
 probe.onkeydown = e => {
   const delta = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
   if (!delta) return;
@@ -268,16 +339,18 @@ probe.onkeydown = e => {
 };
 $('scrub').oninput = e => {
   rect.x = Number(e.target.value);
-  resize();
+  updateWindow();
 };
 $('chart-open').onclick = () => {
+  drawSweep();
   $('sweep').showModal();
+  updateVisibility();
   $('scrub').focus();
 };
 $('chart-close').onclick = () => $('sweep').close();
 $('recover').onclick = () => {
-  // Prefer the display that already contains most of the window, then
-  // minimize travel when the window is entirely outside the desktop.
+  // Keep the window at its original size whenever possible. Break ties by
+  // the area already visible, then by the distance it needs to travel.
   const candidates = current.monitors
     .filter(m => !dropped(m))
     .map(m => {
@@ -287,15 +360,18 @@ $('recover').onclick = () => {
       const y = Math.max(m.y, Math.min(m.y + m.height - height, rect.y));
       return {
         box: { x, y, width, height },
+        retained: width * height,
         visible: area(m, rect.x),
         distance: Math.hypot(x - rect.x, y - rect.y),
         id: m.id,
       };
     });
-  const closest = candidates.sort((a, b) => b.visible - a.visible || a.distance - b.distance)[0];
+  const closest = candidates.sort(
+    (a, b) => b.retained - a.retained || b.visible - a.visible || a.distance - b.distance
+  )[0];
   if (!closest) return;
   rect = closest.box;
-  resize();
+  updateWindow();
   notify('Window fitted to ' + label(closest.id) + '.');
 };
 
@@ -312,17 +388,19 @@ $('precision').onclick = () => {
   saved = { ...rect };
   showBounds();
   $('bounds').showModal();
+  updateVisibility();
   $('x').focus();
 };
 $('size').onchange = e => {
   if (e.target.value === 'custom') {
+    e.target.value = presetsBySize.has(lastSize) ? lastSize : '';
     $('precision').click();
     $('width').focus();
     return;
   }
   const [width, height] = e.target.value.split('x').map(Number);
   Object.assign(rect, { width, height });
-  resize();
+  updateWindow();
 };
 $('origin').onchange = e => {
   origin = current.monitors.find(m => m.id === e.target.value);
@@ -331,18 +409,23 @@ $('origin').onchange = e => {
 $('coords').oninput = e => {
   if (!coords.includes(e.target.id) || !coords.every(k => $(k).validity.valid)) return;
   for (const k of coords) rect[k] = $(k).valueAsNumber + offset(k);
-  resize();
+  updateWindow();
 };
 $('coords').onsubmit = e => {
   e.preventDefault();
   saved = null;
   $('bounds').close();
 };
-$('cancel-bounds').onclick = () => $('bounds').close();
-$('bounds').onclose = () => {
-  if (saved) rect = saved;
-  resize();
+function restoreBounds() {
+  rect = saved;
+  saved = null;
+  updateWindow();
+}
+$('cancel-bounds').onclick = () => {
+  restoreBounds();
+  $('bounds').close();
 };
+$('bounds').oncancel = restoreBounds;
 $('target').onchange = e => selectDisplay(e.target.value);
 $('compare').onclick = () => {
   detached = !detached;
@@ -367,7 +450,7 @@ $('unplug').onclick = () => {
 };
 $('reset').onclick = () => {
   centerProbe();
-  resize();
+  updateWindow();
 };
 $('layout').onchange = e => activate(e.target.selectedIndex, null);
 $('import').onclick = () => $('file').click();
