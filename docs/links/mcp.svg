@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="121" height="36" viewBox="0 0 121 36" color="#f1f1f1">
+  <title>MCP setup</title>
+  <rect x=".5" y=".5" width="120" height="35" rx="4" fill="#222" stroke="#484848"/>
+  <path d="M4 5l7 7-7 7m9-1h8" transform="translate(14 9) scale(.75)" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="40" y="23" fill="currentColor" font-family="Segoe UI,Arial,sans-serif" font-size="14" font-weight="600">MCP setup</text>
+</svg>

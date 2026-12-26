@@ -18,7 +18,8 @@ Open the [offline preview](https://github.com/alvin-cmd/DisplayLab/releases/down
   <img src="images/disconnect.png" width="920" alt="The right monitor is disconnected. Half of the test window is on the center display and the other half is off screen.">
 </p>
 
-> [!NOTE]
+> <img src="labels/note.svg" height="22" alt="Note">
+>
 > The preview measures the area inside connected displays. It ignores taskbars, overlapping apps and any automatic repositioning by Windows. Use a [live test](live.md) to observe how a real app responds.
 
 ## Position the test window
@@ -48,7 +49,8 @@ Start-Process .\desk.html
 
 You can also select **Import** and choose `desk.json` in an existing preview.
 
-> [!TIP]
+> <img src="labels/tip.svg" height="22" alt="Tip">
+>
 > Use **Export JSON** to share the monitor arrangement. Use **Copy MCP call** to include the test window and the display to disconnect. The copied call uses desktop coordinates, measured from the primary display.
 
 ## JSON format

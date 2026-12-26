@@ -8,10 +8,15 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.2/displaylab.exe"><strong>Download for Windows</strong></a>
-  &nbsp; · &nbsp; <a href="https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.2/DisplayLab.html">Offline preview</a>
-  &nbsp; · &nbsp; <a href="#connect-an-ai-agent">MCP setup</a>
-  &nbsp; · &nbsp; <a href="docs/live.md">Live testing</a>
+  <a href="https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.2/displaylab.exe">
+    <picture>
+      <source media="(max-width: 430px)" srcset="docs/links/windows.svg">
+      <img src="docs/links/download.svg" alt="Download for Windows x64" height="36">
+    </picture>
+  </a>
+  <a href="https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.2/DisplayLab.html"><img src="docs/links/preview.svg" alt="Offline preview" height="36"></a>
+  <a href="#connect-an-ai-agent"><img src="docs/links/mcp.svg" alt="MCP setup" height="36"></a>
+  <a href="docs/live.md"><img src="docs/links/live.svg" alt="Live testing" height="36"></a>
 </p>
 
 <p align="center">
@@ -23,7 +28,8 @@
   </a>
 </p>
 
-> [!TIP]
+> <img src="docs/labels/tip.svg" height="22" alt="Tip">
+>
 > **Try a disconnect.** Open the [offline preview](https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.2/DisplayLab.html) and select **Unplugged**. Half the test window disappears. Select **Fit to screen** to bring it back. The preview leaves your desktop unchanged.
 
 ## Get started
@@ -49,14 +55,16 @@ Try this prompt in a new session.
 
 The window needs to move **640 pixels**. The [MCP guide](docs/mcp.md) includes the exact tool call and configuration for other clients.
 
-> [!IMPORTANT]
+> <img src="docs/labels/important.svg" height="22" alt="Important">
+>
 > **MCP starts in read-only mode.** The default tools inspect monitor geometry and simulate a disconnect. Window capture requires a process ID. Moving a window also requires live mode.
 
 ## Test a real app
 
 A preview shows how much of a window would remain visible if it stayed in place. A live test adds virtual displays to Windows so you can observe how the app actually responds.
 
-> [!WARNING]
+> <img src="docs/labels/warning.svg" height="22" alt="Warning">
+>
 > **Live mode changes the active desktop.** It requires the Parsec Virtual Display Driver and may move open windows. This alpha has not yet been tested with the driver installed.
 
 [Prepare a test PC](docs/live.md) · [Reproduce a laptop undock](docs/live.md#reproduce-an-undock) · [Create a custom layout](docs/layouts.md)

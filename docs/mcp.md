@@ -52,7 +52,8 @@ Pass flags when launching the server. Agents cannot select a new PID or grant th
 | `mcp --live` | `start_session`, `unplug_monitor` and `end_session` can change the real Windows desktop. |
 | `mcp --live --pid 1234` | All of the above plus `move_window`, which centers the selected app on a session display. |
 
-> [!IMPORTANT]
+> <img src="labels/important.svg" height="22" alt="Important">
+>
 > Choose a test process whose contents you can share with your MCP client. Capture targets its largest visible, non-minimized window. That window may change during the run. Access ends when the process exits.
 
 ## Run a dock test

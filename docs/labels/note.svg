@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="68" height="22" viewBox="0 0 68 22" fill="currentColor">
+  <title>Note</title>
+  <style>
+    svg { color: #c3c3c3 }
+    @media (prefers-color-scheme: light) { svg { color: #444 } }
+  </style>
+  <g transform="translate(0 1) scale(.83)" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="9.5"/><path d="M11 11h1v5m-1 0h2m-1-9v.1"/>
+  </g>
+  <text x="27" y="16.5" font-family="Segoe UI,Arial,sans-serif" font-size="16" font-weight="600">Note</text>
+</svg>

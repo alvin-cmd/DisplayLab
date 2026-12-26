@@ -2,7 +2,8 @@
 
 A preview computes visible area at a fixed window position. A live run adds virtual monitors to the active Windows desktop, so Windows and the application can respond to real display changes.
 
-> [!WARNING]
+> <img src="labels/warning.svg" height="22" alt="Warning">
+>
 > Live mode is experimental. The Parsec driver path has not yet been verified end to end. Save your work and use a test PC. Displays may blink, and Windows may reposition applications.
 
 ## Before the first run
@@ -16,7 +17,8 @@ Use an interactive, extended Windows desktop with the [Parsec Virtual Display Dr
 
 `doctor` asks Windows to validate the current display configuration and looks for the driver interface. A detected interface does not guarantee that the driver will accept a particular resolution or scale. If the driver is missing, [offline previews](layouts.md), desktop inspection and window capture still work.
 
-> [!TIP]
+> <img src="labels/tip.svg" height="22" alt="Tip">
+>
 > Save a snapshot with `inspect --save` before and after each run. You can compare the two files or import them into the [layout preview](layouts.md).
 
 ## Reproduce an undock
