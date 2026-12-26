@@ -3,73 +3,67 @@
 </h1>
 
 <p align="center">
-  <strong>Multi-monitor testing for Windows</strong> with a Rust CLI and MCP server for AI agents.
+  <strong>Test how Windows apps handle monitor disconnects.</strong><br>
+  Preview a layout in your browser or test a real app with the Rust CLI and MCP server.
 </p>
 
 <p align="center">
-  <a href="#get-started"><strong>Get started</strong></a> &nbsp;·&nbsp;
-  <a href="#connect-an-ai-agent">MCP setup</a> &nbsp;·&nbsp;
-  <a href="#test-a-real-app">Live testing</a> &nbsp;·&nbsp;
-  <a href="docs/layouts.md">Layout format</a>
+  <a href="https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.2/displaylab.exe"><strong>Download for Windows</strong></a>
+  &nbsp; · &nbsp; <a href="https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.2/DisplayLab.html">Offline preview</a>
+  &nbsp; · &nbsp; <a href="#connect-an-ai-agent">MCP setup</a>
+  &nbsp; · &nbsp; <a href="docs/live.md">Live testing</a>
 </p>
 
 <p align="center">
   <a href="docs/images/studio.png">
     <picture>
       <source media="(max-width: 640px)" srcset="docs/images/mobile.png">
-      <img src="docs/images/studio.png" width="920" alt="DisplayLab preview of a Windows desktop with monitors at 100%, 125% and 150% scaling. The test window straddles the center and right monitors.">
+      <img src="docs/images/studio.png" width="960" alt="DisplayLab showing a 1280 × 720 window split evenly between two monitors on a three-display Windows desktop.">
     </picture>
   </a>
-  <br>
-  <sub>Three displays, one window &nbsp;·&nbsp; <a href="docs/images/disconnect.png">See what happens when the right monitor disappears</a></sub>
 </p>
+
+> [!TIP]
+> **Try a disconnect.** Open the [offline preview](https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.2/DisplayLab.html) and select **Unplugged**. Half the test window disappears. Select **Fit to screen** to bring it back. The preview leaves your desktop unchanged.
 
 ## Get started
 
-**[Download the Windows x64 app](https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.1/displaylab.exe)** and double-click it to open the layout preview. You can also [download just the HTML preview](https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.1/DisplayLab.html) and open it offline in a browser. Neither preview needs a driver.
-
-To reproduce an off-screen window on a mixed-DPI desktop, open **Studio desk** and click **Unplugged**. Only **33.33%** of the window remains on the center monitor. Drag the window back onto that monitor or scrub the graph to find the first position where the entire window fits.
-
-To try your own desk, open PowerShell in the folder containing the executable.
-
-```powershell
-.\displaylab.exe inspect --save desk.json
-.\displaylab.exe preview desk.json --html desk.html
-Start-Process .\desk.html
-```
-
-The gear opens the layout editor. **Export JSON** saves a layout you can attach to a bug report. **Copy MCP call** includes the window position and the display to disconnect.
+| To do this | Start here |
+| --- | --- |
+| Preview a multi-monitor layout | Open [DisplayLab.html](https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.2/DisplayLab.html) in a browser. No installation or driver required. |
+| Inspect your own displays | Download [displaylab.exe](https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.2/displaylab.exe) for Windows x64. Open PowerShell in the same folder and run `.\displaylab.exe inspect`. |
+| Give an agent a reproducible test | Position the test window, choose a display to disconnect, then select **Copy MCP call**. |
+| Test how a real app responds | Follow the [virtual display guide](docs/live.md) on a Windows test PC. |
 
 ## Connect an AI agent
 
-DisplayLab speaks the **Model Context Protocol (MCP)** over standard input and output. For Codex, run this once from the folder where you keep the executable.
+DisplayLab runs locally over the Model Context Protocol (MCP). For Codex, run this command from the folder containing the executable.
 
 ```powershell
 codex mcp add displaylab -- (Resolve-Path .\displaylab.exe).Path mcp
 ```
 
-Then try asking your agent to reproduce a bug.
+Try this prompt in a new session.
 
-> Use DisplayLab to preview the studio layout. Put a 1152 × 720 window at (2176, 240) and unplug the right monitor. What's the smallest horizontal move that puts the whole window back on screen?
+> In DisplayLab, place a 1280 × 720 window at (1920, 360) in the studio layout. Disconnect the right monitor. How far left does the window need to move to become fully visible?
 
-The answer is **768 px to the left**. The default tools inspect your desktop and run geometry checks without moving windows. [MCP configuration, example calls and permissions](docs/mcp.md)
+The window needs to move **640 pixels**. The [MCP guide](docs/mcp.md) includes the exact tool call and configuration for other clients.
+
+> [!IMPORTANT]
+> **MCP starts in read-only mode.** The default tools inspect monitor geometry and simulate a disconnect. Window capture requires a process ID. Moving a window also requires live mode.
 
 ## Test a real app
 
-**Experimental.** Live sessions need a Windows test PC with the Parsec Virtual Display Driver. They change the active desktop and can move application windows. This alpha has yet to be verified on a machine with the driver.
+A preview shows how much of a window would remain visible if it stayed in place. A live test adds virtual displays to Windows so you can observe how the app actually responds.
 
-The following test adds a laptop display and a 4K dock, moves a window to the dock and disconnects it after 15 seconds. Replace `1234` with the process ID of your test app.
+> [!WARNING]
+> **Live mode changes the active desktop.** It requires the Parsec Virtual Display Driver and may move open windows. This alpha has not yet been tested with the driver installed.
 
-```powershell
-.\displaylab.exe doctor
-.\displaylab.exe run dock --live --unplug dock --pid 1234 --seconds 30
-```
-
-Compare the window bounds, DPI and visible percentage before and after the disconnect. **Ctrl+C** ends the run early. Read the [live testing guide](docs/live.md) for the driver requirements, cleanup behavior and limitations.
+[Prepare a test PC](docs/live.md) · [Reproduce a laptop undock](docs/live.md#reproduce-an-undock) · [Create a custom layout](docs/layouts.md)
 
 ## Build from source
 
-On Windows x64, install [stable Rust](https://rust-lang.org/tools/install/) with the MSVC toolchain and the C++ build tools. From the repository root, run
+Install [stable Rust](https://rust-lang.org/tools/install/) and the MSVC C++ build tools on Windows x64. Run these commands from the repository root.
 
 ```powershell
 cargo test --locked
@@ -77,4 +71,4 @@ cargo build --release --locked
 .\target\release\displaylab.exe
 ```
 
-The executable includes the [three example layouts](layouts) and the browser UI. It needs no web server or JavaScript build step.
+The executable includes the [sample layouts](layouts) and offline preview. See the [release notes](https://github.com/alvin-cmd/DisplayLab/releases/tag/v0.1.0-alpha.2) for downloads and checksums.

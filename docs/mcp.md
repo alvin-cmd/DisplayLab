@@ -27,7 +27,7 @@ Restart the client after editing its configuration. The default server exposes t
 
 ## Replay a bug
 
-The browser preview's **Copy MCP call** button produces the `params` object for an MCP `tools/call` request. It includes a full [layout](layouts.md) so you can reproduce edits. To use a built-in example, pass `preset` instead of `layout`.
+Select **Copy MCP call** in the preview to copy the `params` for an MCP `tools/call` request. The copied JSON includes the full [layout](layouts.md), even after you edit it. For the built-in example below, use `preset` in place of `layout`.
 
 ```json
 {
@@ -35,12 +35,12 @@ The browser preview's **Copy MCP call** button produces the `params` object for 
   "arguments": {
     "preset": "studio",
     "unplug": "right",
-    "window": { "x": 2176, "y": 240, "width": 1152, "height": 720 }
+    "window": { "x": 1920, "y": 360, "width": 1280, "height": 720 }
   }
 }
 ```
 
-The result includes `"visible_percent": { "before": 100.0, "after": 33.33 }`. Try X = 1408 to confirm full recovery, then X = 1409 to see a single column go missing. These numbers assume a fixed window rectangle. To measure how an app reacts, use a live session.
+The result includes `"visible_percent": { "before": 100.0, "after": 50.0 }`. Move the window 640 pixels left to X = 1280 and try the same call. It now fits exactly on the center monitor. At X = 1281 a single column falls off screen, leaving 99.92% visible.
 
 ## Grant additional tools
 
@@ -52,7 +52,8 @@ Pass flags when launching the server. Agents cannot select a new PID or grant th
 | `mcp --live` | `start_session`, `unplug_monitor` and `end_session` can change the real Windows desktop. |
 | `mcp --live --pid 1234` | All of the above plus `move_window`, which centers the selected app on a session display. |
 
-Use the PID of a test process whose contents you are comfortable sharing with your client. The largest visible, non-minimized top-level window for that process can change during the run. The server stops targeting it when the process exits.
+> [!IMPORTANT]
+> Choose a test process whose contents you can share with your MCP client. Capture targets its largest visible, non-minimized window. That window may change during the run. Access ends when the process exits.
 
 ## Run a dock test
 

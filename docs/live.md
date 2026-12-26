@@ -16,6 +16,9 @@ Use an interactive, extended Windows desktop with the [Parsec Virtual Display Dr
 
 `doctor` asks Windows to validate the current display configuration and looks for the driver interface. A detected interface does not guarantee that the driver will accept a particular resolution or scale. If the driver is missing, [offline previews](layouts.md), desktop inspection and window capture still work.
 
+> [!TIP]
+> Save a snapshot with `inspect --save` before and after each run. You can compare the two files or import them into the [layout preview](layouts.md).
+
 ## Reproduce an undock
 
 Restore the test window if it is minimized or maximized. Find the process ID in Task Manager's **Details** tab and substitute it for `1234`.
@@ -27,7 +30,15 @@ Restore the test window if it is minimized or maximized. Find the process ID in 
 .\displaylab.exe inspect --save after.json
 ```
 
-DisplayLab adds both monitors from [dock.json](../layouts/dock.json) to the right of your existing desktop. Your physical screens stay connected. The test window moves to the virtual dock. Halfway through the session the dock disappears. The CLI writes JSON observations immediately before and about 400 ms after unplugging. Compare the two `window` rectangles, `dpi` values and `visible_percent` measurements.
+DisplayLab adds both monitors from [dock.json](../layouts/dock.json) to the right of the existing desktop. Your physical screens stay connected.
+
+| Time | What to check |
+| --- | --- |
+| Start | The test window moves to the virtual dock. |
+| 15 seconds | The dock disconnects. Compare the two JSON observations, one just before and one about 400 ms after the disconnect. |
+| 30 seconds | The remaining virtual display is removed. Compare `before.json` and `after.json`. |
+
+Look for changes in `window`, `dpi` and `visible_percent`. If the window is still partly off screen, record the affected coordinates.
 
 Use `--primary` with `--live` to temporarily put the virtual primary at (0, 0). This can move the taskbar and other windows. By default the host stays primary. To capture the app while the monitors are still attached, use [MCP](mcp.md#run-a-dock-test) or run `probe` in another terminal.
 

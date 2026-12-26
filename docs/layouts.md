@@ -1,25 +1,55 @@
-# Reproduce a Windows monitor layout
+# Preview a multi-monitor layout
 
-Use the [interactive preview](../README.md#get-started) to find a failing window position. Save the monitor arrangement with **Export JSON**, then use **Copy MCP call** to keep the exact test case.
+Open the [offline preview](https://github.com/alvin-cmd/DisplayLab/releases/download/v0.1.0-alpha.2/DisplayLab.html) in a browser. Use the menu next to **DisplayLab** to choose a layout. The pencil opens the editor.
 
-| Preset | What it exercises |
+| Layout | What it tests |
 | --- | --- |
-| [studio](../layouts/studio.json) | A window spanning 125% and 150% screens, with a shorter 100% display on the left |
-| [dock](../layouts/dock.json) | A laptop to the left of a 4K primary display that may disappear when undocking |
-| [stack](../layouts/stack.json) | Negative Y coordinates and a gap above the left edge of the lower display |
+| [Studio desk](../layouts/studio.json) | A window spanning two monitors with different DPI settings |
+| [Laptop and dock](../layouts/dock.json) | Losing a 4K primary display when undocking |
+| [Vertical stack](../layouts/stack.json) | A monitor above the primary screen, with a negative Y coordinate |
 
-## Measure a specific failure
+## Recover an off-screen window
 
-In the default studio layout, the right monitor starts at X = 2560. A window starting at X = 2176 with width 1152 has 384 columns of pixels on the center screen. When the right display disappears, just one third of the window remains. At X = 1408 the right edge is flush with the center display.
+1. Open **Studio desk**. The test window is 1280 × 720 pixels and sits halfway across the right edge of the center display.
+2. Select **Unplugged**. The right monitor disappears, leaving 640 of the window’s 1280 columns visible.
+3. Select **Fit to screen**. The window moves 640 pixels left and becomes fully visible on the center display.
 
 <p align="center">
-  <img src="images/disconnect.png" width="900" alt="Moving the window 15 pixels farther right leaves 32.03% on screen after disconnecting display three.">
-  <br><sub>Drag 15 pixels farther right to X = 2191 and only 369 columns remain.</sub>
+  <img src="images/disconnect.png" width="920" alt="The right monitor is disconnected. Half of the test window is on the center display and the other half is off screen.">
 </p>
 
-The chart sweeps the window from left to right at the current Y position. The dashed line includes every display. The solid line omits the selected one. At each position, DisplayLab adds up the pixels inside each connected screen. Empty space above a smaller display counts as off screen. Other windows, taskbars and app-specific reactions are outside this calculation.
+> [!NOTE]
+> The preview measures the area inside connected displays. It ignores taskbars, overlapping apps and any automatic repositioning by Windows. Use a [live test](live.md) to observe how a real app responds.
 
-Drag the window or focus it and use the arrow keys to move 10 pixels. Hold **Shift** for 100 pixels. Use the graph's arrow keys or the numeric fields for one-pixel adjustments. **Reset** repositions the window for the selected monitor.
+## Position the test window
+
+Drag the window to move it. Drag the bottom-right corner to resize it, or choose a preset under **Size**. For exact values, open **Position & size**.
+
+| Field | Meaning |
+| --- | --- |
+| Measure from | Which display’s top-left corner counts as zero |
+| Left (X) | Horizontal distance from that corner. Negative values are to the left. |
+| Top (Y) | Vertical distance from that corner. Negative values are above it. |
+| Width and height | The dimensions of the test window in physical pixels |
+
+Changing the reference display leaves the window in place. In **Studio desk**, the same window starts at (1920, 360) relative to **Center** and (−640, 1080) relative to **Right**. Its size stays 1280 × 720.
+
+**Graph** compares visibility with and without the selected display. Drag the marker to change the window’s horizontal position, or use the arrow keys to move one pixel at a time.
+
+## Import your Windows desktop
+
+Open PowerShell in the folder containing the Windows executable.
+
+```powershell
+.\displaylab.exe inspect --save desk.json
+.\displaylab.exe preview desk.json --html desk.html
+Start-Process .\desk.html
+```
+
+You can also select **Import** and choose `desk.json` in an existing preview.
+
+> [!TIP]
+> Use **Export JSON** to share the monitor arrangement. Use **Copy MCP call** to include the test window and the display to disconnect. The copied call uses desktop coordinates, measured from the primary display.
 
 ## JSON format
 
